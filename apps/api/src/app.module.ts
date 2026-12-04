@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DatabaseModule } from './database/database.module';
+import { CommonModule } from './common/common.module';
+import { validateEnv } from './config/env.validation';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { GeographyModule } from './geography/geography.module';
@@ -30,17 +32,22 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env', '../../.env'],
+      validate: validateEnv,
+    }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => [
         {
-          ttl: Number(config.get<string>('THROTTLE_TTL_SECONDS') || 60) * 1000,
-          limit: Number(config.get<string>('THROTTLE_LIMIT') || 300),
+          ttl: Number(config.get<number>('THROTTLE_TTL_SECONDS') || 60) * 1000,
+          limit: Number(config.get<number>('THROTTLE_LIMIT') || 300),
         },
       ],
     }),
     DatabaseModule,
+    CommonModule,
     HealthModule,
     AuthModule,
     GeographyModule,

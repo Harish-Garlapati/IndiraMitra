@@ -141,7 +141,7 @@ export class PaymentsService {
   ) {
     // Verify HMAC signature if provided
     if (signatureHeader) {
-      const secret = this.config.get<string>('WEBHOOK_SIMULATION_SECRET') || 'dev-webhook-secret';
+      const secret = this.config.getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
       const expected = crypto
         .createHmac('sha256', secret)
         .update(JSON.stringify(payload))

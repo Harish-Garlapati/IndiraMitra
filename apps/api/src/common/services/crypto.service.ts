@@ -8,7 +8,7 @@ export class CryptoService {
   constructor(private readonly config: ConfigService) {}
 
   private getEncryptionKey(): Buffer {
-    const hex = this.config.get<string>('PII_ENCRYPTION_KEY') || '';
+    const hex = this.config.getOrThrow<string>('PII_ENCRYPTION_KEY');
     if (hex.length < 64) {
       throw new Error('PII_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)');
     }
@@ -60,7 +60,7 @@ export class CryptoService {
   }
 
   generateReceiptVerificationCode(seedText: string): string {
-    const secret = this.config.get<string>('WEBHOOK_SIMULATION_SECRET') || 'sakhi-receipt';
+    const secret = this.config.getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
     return crypto.createHmac('sha256', secret).update(seedText).digest('hex').slice(0, 16).toUpperCase();
   }
 }

@@ -5,8 +5,6 @@ import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
-import { CryptoService } from '../common/services/crypto.service';
-import { AuditService } from '../common/services/audit.service';
 
 @Module({
   imports: [
@@ -14,7 +12,7 @@ import { AuditService } from '../common/services/audit.service';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_ACCESS_SECRET') || 'dev-fallback-secret-do-not-use-prod',
+        secret: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         signOptions: {
           expiresIn: config.get<string>('JWT_ACCESS_TTL') || '15m',
         },
@@ -22,7 +20,7 @@ import { AuditService } from '../common/services/audit.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, CryptoService, AuditService],
-  exports: [AuthService, CryptoService],
+  providers: [AuthService, JwtStrategy],
+  exports: [AuthService],
 })
 export class AuthModule {}
