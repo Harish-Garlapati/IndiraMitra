@@ -1,82 +1,126 @@
+import dynamic from 'next/dynamic';
 import { notFound } from 'next/navigation';
-import {
-  AdminGeographyView,
-  AdminMeetingsView,
-  AdminMembersView,
-  AdminOrganizationsView,
-  AdminShgsView,
-} from '@/features/admin/admin-core-views';
-import {
-  AdminBankLinkageView,
-  AdminEmiView,
-  AdminLoansView,
-  AdminPaymentsView,
-  AdminSavingsView,
-} from '@/features/admin/admin-finance-views';
-import {
-  AdminApprovalsView,
-  AdminBusinessesView,
-  AdminFieldStaffView,
-  AdminGrievancesView,
-  AdminInspectionsView,
-  AdminSchemesView,
-  AdminTrainingView,
-} from '@/features/admin/admin-operations-views';
-import {
-  AdminAuditView,
-  AdminIntegrationsView,
-  AdminMisView,
-  AdminSettingsView,
-  AdminUsersView,
-} from '@/features/admin/admin-governance-views';
+import { LoadingState } from '@/components/ui/states';
+
+const loading = () => <LoadingState />;
+
+const SECTION_COMPONENTS = {
+  geography: dynamic(
+    () => import('@/features/admin/geography/AdminGeographyView').then((m) => m.AdminGeographyView),
+    { loading },
+  ),
+  organizations: dynamic(
+    () =>
+      import('@/features/admin/organizations/AdminOrganizationsView').then(
+        (m) => m.AdminOrganizationsView,
+      ),
+    { loading },
+  ),
+  shgs: dynamic(
+    () => import('@/features/admin/shgs/AdminShgsView').then((m) => m.AdminShgsView),
+    { loading },
+  ),
+  members: dynamic(
+    () => import('@/features/admin/members/AdminMembersView').then((m) => m.AdminMembersView),
+    { loading },
+  ),
+  meetings: dynamic(
+    () => import('@/features/admin/meetings/AdminMeetingsView').then((m) => m.AdminMeetingsView),
+    { loading },
+  ),
+  savings: dynamic(
+    () => import('@/features/admin/savings/AdminSavingsView').then((m) => m.AdminSavingsView),
+    { loading },
+  ),
+  loans: dynamic(
+    () => import('@/features/admin/loans/AdminLoansView').then((m) => m.AdminLoansView),
+    { loading },
+  ),
+  emi: dynamic(
+    () => import('@/features/admin/loans/AdminEmiView').then((m) => m.AdminEmiView),
+    { loading },
+  ),
+  payments: dynamic(
+    () => import('@/features/admin/payments/AdminPaymentsView').then((m) => m.AdminPaymentsView),
+    { loading },
+  ),
+  'bank-linkage': dynamic(
+    () =>
+      import('@/features/admin/bank-linkage/AdminBankLinkageView').then(
+        (m) => m.AdminBankLinkageView,
+      ),
+    { loading },
+  ),
+  schemes: dynamic(
+    () => import('@/features/admin/schemes/AdminSchemesView').then((m) => m.AdminSchemesView),
+    { loading },
+  ),
+  businesses: dynamic(
+    () =>
+      import('@/features/admin/businesses/AdminBusinessesView').then(
+        (m) => m.AdminBusinessesView,
+      ),
+    { loading },
+  ),
+  training: dynamic(
+    () => import('@/features/admin/training/AdminTrainingView').then((m) => m.AdminTrainingView),
+    { loading },
+  ),
+  'field-staff': dynamic(
+    () =>
+      import('@/features/admin/field-staff/AdminFieldStaffView').then(
+        (m) => m.AdminFieldStaffView,
+      ),
+    { loading },
+  ),
+  inspections: dynamic(
+    () =>
+      import('@/features/admin/inspections/AdminInspectionsView').then(
+        (m) => m.AdminInspectionsView,
+      ),
+    { loading },
+  ),
+  grievances: dynamic(
+    () =>
+      import('@/features/admin/grievances/AdminGrievancesView').then(
+        (m) => m.AdminGrievancesView,
+      ),
+    { loading },
+  ),
+  approvals: dynamic(
+    () =>
+      import('@/features/admin/approvals/AdminApprovalsView').then((m) => m.AdminApprovalsView),
+    { loading },
+  ),
+  mis: dynamic(
+    () => import('@/features/admin/reports/AdminMisView').then((m) => m.AdminMisView),
+    { loading },
+  ),
+  integrations: dynamic(
+    () =>
+      import('@/features/admin/integrations/AdminIntegrationsView').then(
+        (m) => m.AdminIntegrationsView,
+      ),
+    { loading },
+  ),
+  users: dynamic(
+    () => import('@/features/admin/users/AdminUsersView').then((m) => m.AdminUsersView),
+    { loading },
+  ),
+  audit: dynamic(
+    () => import('@/features/admin/audit/AdminAuditView').then((m) => m.AdminAuditView),
+    { loading },
+  ),
+  settings: dynamic(
+    () => import('@/features/admin/settings/AdminSettingsView').then((m) => m.AdminSettingsView),
+    { loading },
+  ),
+} as const;
 
 export default function AdminSectionPage({ params }: { params: { section: string } }) {
-  switch (params.section) {
-    case 'geography':
-      return <AdminGeographyView />;
-    case 'organizations':
-      return <AdminOrganizationsView />;
-    case 'shgs':
-      return <AdminShgsView />;
-    case 'members':
-      return <AdminMembersView />;
-    case 'meetings':
-      return <AdminMeetingsView />;
-    case 'savings':
-      return <AdminSavingsView />;
-    case 'loans':
-      return <AdminLoansView />;
-    case 'emi':
-      return <AdminEmiView />;
-    case 'payments':
-      return <AdminPaymentsView />;
-    case 'bank-linkage':
-      return <AdminBankLinkageView />;
-    case 'schemes':
-      return <AdminSchemesView />;
-    case 'businesses':
-      return <AdminBusinessesView />;
-    case 'training':
-      return <AdminTrainingView />;
-    case 'field-staff':
-      return <AdminFieldStaffView />;
-    case 'inspections':
-      return <AdminInspectionsView />;
-    case 'grievances':
-      return <AdminGrievancesView />;
-    case 'approvals':
-      return <AdminApprovalsView />;
-    case 'mis':
-      return <AdminMisView />;
-    case 'integrations':
-      return <AdminIntegrationsView />;
-    case 'users':
-      return <AdminUsersView />;
-    case 'audit':
-      return <AdminAuditView />;
-    case 'settings':
-      return <AdminSettingsView />;
-    default:
-      notFound();
+  const Component = SECTION_COMPONENTS[params.section as keyof typeof SECTION_COMPONENTS];
+  if (!Component) {
+    notFound();
   }
+  return <Component />;
 }

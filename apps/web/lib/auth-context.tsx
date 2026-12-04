@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { AuthUserProfile, PermissionCode } from '@sakhisetu/shared-types';
-import { apiFetch, getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from './api';
+import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from './api';
+import { authService } from '@/services/auth.service';
 
 interface AuthContextValue {
   user: AuthUserProfile | null;
@@ -36,7 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const me = await apiFetch<AuthUserProfile>('/auth/me');
+      const me = await authService.getMe();
       setUser(me);
     } catch {
       setAccessToken(null);
@@ -52,17 +53,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (username: string, password: string) => {
-    const res = await apiFetch<{
-      accessToken: string;
-      refreshToken: string;
-      user: AuthUserProfile;
-    }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({
-        username,
-        password,
-        deviceInfo: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 120) : 'web',
-      }),
+    const res = await authService.login({
+      username,
+      password,
+      deviceInfo: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 120) : 'web',
     });
     setAccessToken(res.accessToken);
     setRefreshToken(res.refreshToken);
@@ -74,10 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const rt = getRefreshToken();
     if (rt) {
       try {
-        await apiFetch('/auth/logout', {
-          method: 'POST',
-          body: JSON.stringify({ refreshToken: rt }),
-        });
+        await authService.logout(rt);
       } catch {
         // ignore network error on logout
       }

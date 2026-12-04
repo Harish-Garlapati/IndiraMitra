@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Award,
@@ -16,8 +15,8 @@ import {
   ShoppingBag,
   User,
 } from 'lucide-react';
-import { AppShell, NavItem } from '@/components/shell/app-shell';
-import { cn } from '@/lib/utils';
+import { AppShell, type NavItem } from '@/components/shell/AppShell';
+import { MobileNavigation, type MobileTabItem } from '@/components/shell/MobileNavigation';
 
 const MEMBER_NAV_ITEMS: NavItem[] = [
   { href: '/member', labelKey: 'member.home', fallbackLabel: 'Home', icon: Home, group: 'Member Portal' },
@@ -34,7 +33,7 @@ const MEMBER_NAV_ITEMS: NavItem[] = [
   { href: '/member/profile', labelKey: 'member.profile', fallbackLabel: 'Profile', icon: User, group: 'Account & Support' },
 ];
 
-const MOBILE_BOTTOM_TABS = [
+const MOBILE_BOTTOM_TABS: MobileTabItem[] = [
   { href: '/member', label: 'Home', icon: Home },
   { href: '/member/savings', label: 'Savings', icon: Banknote },
   { href: '/member/loans', label: 'Loans', icon: Landmark },
@@ -49,29 +48,7 @@ export default function MemberLayout({ children }: { children: React.ReactNode }
   return (
     <AppShell title={current.fallbackLabel} navItems={MEMBER_NAV_ITEMS} portalLabel="Member PWA">
       <div className="pb-20 lg:pb-0">{children}</div>
-
-      <nav
-        aria-label="Mobile bottom navigation"
-        className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-line bg-surface/95 px-2 py-1.5 backdrop-blur lg:hidden"
-      >
-        {MOBILE_BOTTOM_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = pathname === tab.href;
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={cn(
-                'flex min-w-[56px] flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors',
-                active ? 'bg-brand-50 text-brand-700' : 'text-ink-secondary hover:text-ink-primary',
-              )}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{tab.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <MobileNavigation tabs={MOBILE_BOTTOM_TABS} />
     </AppShell>
   );
 }

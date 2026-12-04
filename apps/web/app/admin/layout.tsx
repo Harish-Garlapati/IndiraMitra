@@ -25,7 +25,7 @@ import {
   Users,
   UserCheck,
 } from 'lucide-react';
-import { AppShell, NavItem } from '@/components/shell/app-shell';
+import { AppShell, type NavItem } from '@/components/shell/AppShell';
 import { usePathname } from 'next/navigation';
 
 const ADMIN_NAV_ITEMS: NavItem[] = [

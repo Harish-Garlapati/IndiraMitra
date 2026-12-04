@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCurrencyINR, formatDateShort } from '../lib/utils';
+import { formatCurrencyINR, formatDateShort } from '@/lib/utils';
 
 describe('Web Utility Helpers', () => {
   it('formats INR currency amounts accurately', () => {

@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { MemberPortal, MemberSection } from '@/features/member/member-portal';
+import { MemberPortal, type MemberSection } from '@/features/member/MemberPortal';
 
 const VALID_SECTIONS: MemberSection[] = [
   'shg',

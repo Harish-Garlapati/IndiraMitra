@@ -1,12 +1,7 @@
 'use client';
 
-import {
-  CheckSquare,
-  ClipboardCheck,
-  MapPin,
-  RefreshCw,
-} from 'lucide-react';
-import { AppShell, NavItem } from '@/components/shell/app-shell';
+import { CheckSquare, ClipboardCheck, MapPin, RefreshCw } from 'lucide-react';
+import { AppShell, type NavItem } from '@/components/shell/AppShell';
 
 const FIELD_NAV_ITEMS: NavItem[] = [
   { href: '/field', labelKey: 'nav.field', fallbackLabel: 'Field Workspace', icon: MapPin, group: 'Field Operations' },

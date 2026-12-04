@@ -11,6 +11,7 @@ export class ApiError extends Error {
 }
 
 let inMemoryAccessToken: string | null = null;
+let inflightRefresh: Promise<boolean> | null = null;
 
 export function setAccessToken(token: string | null) {
   inMemoryAccessToken = token;
@@ -40,36 +41,59 @@ export function getRefreshToken(): string | null {
   return window.sessionStorage.getItem('ss_refresh');
 }
 
-async function tryRefreshTokens(): Promise<boolean> {
-  const rt = getRefreshToken();
-  if (!rt) return false;
-  try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: rt }),
-    });
-    if (!res.ok) return false;
-    const data = await res.json();
-    if (data.accessToken && data.refreshToken) {
-      setAccessToken(data.accessToken);
-      setRefreshToken(data.refreshToken);
-      return true;
+export function buildQuery(
+  params: Record<string, string | number | boolean | undefined | null>,
+): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') {
+      sp.set(key, String(value));
     }
-    return false;
-  } catch {
-    return false;
   }
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
 }
 
-export async function apiFetch<T = unknown>(
+async function tryRefreshTokens(): Promise<boolean> {
+  if (inflightRefresh) return inflightRefresh;
+
+  const rt = getRefreshToken();
+  if (!rt) return false;
+
+  inflightRefresh = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: rt }),
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { accessToken?: string; refreshToken?: string };
+      if (data.accessToken && data.refreshToken) {
+        setAccessToken(data.accessToken);
+        setRefreshToken(data.refreshToken);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      inflightRefresh = null;
+    }
+  })();
+
+  return inflightRefresh;
+}
+
+async function rawAuthorizedFetch(
   path: string,
   options: RequestInit = {},
   retryOn401 = true,
-): Promise<T> {
+  includeJsonContentType = true,
+): Promise<Response> {
   const token = getAccessToken();
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(includeJsonContentType ? { 'Content-Type': 'application/json' } : {}),
     ...((options.headers as Record<string, string>) || {}),
   };
   if (token) {
@@ -84,7 +108,7 @@ export async function apiFetch<T = unknown>(
   if (res.status === 401 && retryOn401 && !path.startsWith('/auth/login')) {
     const refreshed = await tryRefreshTokens();
     if (refreshed) {
-      return apiFetch<T>(path, options, false);
+      return rawAuthorizedFetch(path, options, false, includeJsonContentType);
     }
   }
 
@@ -92,7 +116,7 @@ export async function apiFetch<T = unknown>(
     let message = `HTTP ${res.status}`;
     let payload: Record<string, unknown> | undefined;
     try {
-      payload = await res.json();
+      payload = (await res.json()) as Record<string, unknown>;
       const rawMsg = payload?.message;
       message = Array.isArray(rawMsg) ? rawMsg.join('; ') : String(rawMsg || message);
     } catch {
@@ -101,9 +125,23 @@ export async function apiFetch<T = unknown>(
     throw new ApiError(res.status, message, payload);
   }
 
+  return res;
+}
+
+export async function apiFetch<T = unknown>(
+  path: string,
+  options: RequestInit = {},
+  retryOn401 = true,
+): Promise<T> {
+  const res = await rawAuthorizedFetch(path, options, retryOn401, true);
   const text = await res.text();
   if (!text) return {} as T;
   return JSON.parse(text) as T;
+}
+
+export async function apiDownloadText(path: string): Promise<string> {
+  const res = await rawAuthorizedFetch(path, { method: 'GET' }, true, false);
+  return res.text();
 }
 
 export function getApiBaseUrl(): string {
