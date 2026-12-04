@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #f7f8f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f6f5;
+  --text-primary: #101828;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --border-default: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --brand-primary: #065f46;
+  --brand-hover: #047857;
+  --brand-soft: #ecfdf5;
+  --teal-secondary: #0f766e;
+  --accent-amber: #b45309;
+  --radius-control: 8px;
+  --radius-card: 12px;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .page-title {
+    @apply text-[26px] font-semibold leading-tight tracking-tight text-ink-primary sm:text-[28px];
+  }
+
+  .section-title {
+    @apply text-[18px] font-semibold leading-snug tracking-tight text-ink-primary sm:text-[20px];
+  }
+
+  .card-title {
+    @apply text-[15px] font-semibold leading-snug tracking-tight text-ink-primary sm:text-[16px];
+  }
+
+  .text-meta {
+    @apply text-[12px] leading-relaxed text-ink-muted;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

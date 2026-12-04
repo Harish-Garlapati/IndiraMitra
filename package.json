@@ -1,0 +1,34 @@
+{
+  "name": "sakhi-setu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SakhiSetu — SHG Digital Governance, Financial Management and Integration Platform (Independent Prototype)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,emerald \"npm run dev --workspace=@sakhisetu/api\" \"npm run dev --workspace=@sakhisetu/web\"",
+    "dev:api": "npm run dev --workspace=@sakhisetu/api",
+    "dev:web": "npm run dev --workspace=@sakhisetu/web",
+    "build": "npm run build:packages && npm run build --workspace=@sakhisetu/api && npm run build --workspace=@sakhisetu/web",
+    "build:packages": "npm run build --workspace=@sakhisetu/shared-types && npm run build --workspace=@sakhisetu/validation && npm run build --workspace=@sakhisetu/config",
+    "lint": "npm run lint --workspace=@sakhisetu/api && npm run lint --workspace=@sakhisetu/web",
+    "typecheck": "npm run typecheck --workspace=@sakhisetu/shared-types && npm run typecheck --workspace=@sakhisetu/validation && npm run typecheck --workspace=@sakhisetu/config && npm run typecheck --workspace=@sakhisetu/api && npm run typecheck --workspace=@sakhisetu/web",
+    "test": "npm run test --workspace=@sakhisetu/api && npm run test --workspace=@sakhisetu/web",
+    "test:e2e": "npm run test:e2e --workspace=@sakhisetu/web",
+    "db:generate": "npm run db:generate --workspace=@sakhisetu/api",
+    "db:migrate": "npm run db:migrate --workspace=@sakhisetu/api",
+    "db:seed": "npm run db:seed --workspace=@sakhisetu/api",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,js,jsx,json,md}\" \"packages/**/*.{ts,tsx,json}\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

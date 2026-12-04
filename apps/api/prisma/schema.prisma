@@ -1,0 +1,1945 @@
+// ============================================================================
+// SakhiSetu — Normalized Relational Database Schema (Prisma + MySQL / MariaDB)
+// Database: sakhi_setu (utf8mb4)
+// Financial Integrity: Decimal(14,2), append-only ledger & audit tables,
+// non-guessable UUID publicId, separate externalGovId / legacyCode columns.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "mysql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// 1. ORGANIZATION & GEOGRAPHY
+// ----------------------------------------------------------------------------
+
+model State {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  code         String   @unique @db.VarChar(20)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  districts             District[]
+  urbanLocalBodies      UrbanLocalBody[]
+  shgs                  Shg[]
+  userGeographicScopes  UserGeographicScope[]
+  organizations         Organization[]
+
+  @@map("states")
+}
+
+model District {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  stateId      Int
+  code         String   @unique @db.VarChar(30)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  state                State                  @relation(fields: [stateId], references: [id], map: "fk_dist_state")
+  mandals              Mandal[]
+  urbanLocalBodies     UrbanLocalBody[]
+  shgs                 Shg[]
+  userGeographicScopes UserGeographicScope[]
+  fieldOfficers        FieldOfficer[]
+
+  @@index([stateId], map: "idx_dist_state")
+  @@map("districts")
+}
+
+model Mandal {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  districtId   Int
+  code         String   @unique @db.VarChar(40)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  classification String @default("RURAL") @db.VarChar(16)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  district             District               @relation(fields: [districtId], references: [id], map: "fk_mandal_dist")
+  panchayats           Panchayat[]
+  villages             Village[]
+  shgs                 Shg[]
+  userGeographicScopes UserGeographicScope[]
+  fieldOfficers        FieldOfficer[]
+
+  @@index([districtId], map: "idx_mandal_dist")
+  @@map("mandals")
+}
+
+model Panchayat {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  mandalId     Int
+  code         String   @unique @db.VarChar(40)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  mandal               Mandal                 @relation(fields: [mandalId], references: [id], map: "fk_panch_mandal")
+  villages             Village[]
+  shgs                 Shg[]
+  userGeographicScopes UserGeographicScope[]
+
+  @@index([mandalId], map: "idx_panch_mandal")
+  @@map("panchayats")
+}
+
+model Village {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  mandalId     Int
+  panchayatId  Int?
+  code         String   @unique @db.VarChar(40)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  pincode      String?  @db.VarChar(12)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  mandal               Mandal                 @relation(fields: [mandalId], references: [id], map: "fk_vill_mandal")
+  panchayat            Panchayat?             @relation(fields: [panchayatId], references: [id], map: "fk_vill_panch")
+  shgs                 Shg[]
+  userGeographicScopes UserGeographicScope[]
+  fieldAssignments     FieldAssignment[]
+
+  @@index([mandalId], map: "idx_vill_mandal")
+  @@index([panchayatId], map: "idx_vill_panch")
+  @@map("villages")
+}
+
+model UrbanLocalBody {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  stateId      Int
+  districtId   Int
+  code         String   @unique @db.VarChar(40)
+  name         String   @db.VarChar(120)
+  nameTe       String?  @db.VarChar(120)
+  ulbType      String   @db.VarChar(40)
+  wardCount    Int      @default(1)
+  externalGovId String? @unique @db.VarChar(80)
+  isDemo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  state                State                  @relation(fields: [stateId], references: [id], map: "fk_ulb_state")
+  district             District               @relation(fields: [districtId], references: [id], map: "fk_ulb_dist")
+  shgs                 Shg[]
+  userGeographicScopes UserGeographicScope[]
+
+  @@index([districtId], map: "idx_ulb_dist")
+  @@map("urban_local_bodies")
+}
+
+model Organization {
+  id           Int       @id @default(autoincrement())
+  publicId     String    @unique @default(uuid()) @db.VarChar(36)
+  stateId      Int?
+  code         String    @unique @db.VarChar(50)
+  name         String    @db.VarChar(150)
+  nameTe       String?   @db.VarChar(150)
+  orgType      String    @db.VarChar(40)
+  description  String?   @db.Text
+  isOfficial   Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  state State?               @relation(fields: [stateId], references: [id], map: "fk_org_state")
+  units OrganizationalUnit[]
+  shgs  Shg[]
+
+  @@map("organizations")
+}
+
+model OrganizationalUnit {
+  id             Int       @id @default(autoincrement())
+  publicId       String    @unique @default(uuid()) @db.VarChar(36)
+  organizationId Int
+  parentUnitId   Int?
+  code           String    @unique @db.VarChar(50)
+  name           String    @db.VarChar(150)
+  unitLevel      String    @db.VarChar(40)
+  isActive       Boolean   @default(true)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], map: "fk_orgunit_org")
+  parentUnit   OrganizationalUnit?  @relation("OrgUnitHierarchy", fields: [parentUnitId], references: [id], map: "fk_orgunit_parent")
+  childUnits   OrganizationalUnit[] @relation("OrgUnitHierarchy")
+
+  @@index([organizationId], map: "idx_orgunit_org")
+  @@map("organizational_units")
+}
+
+// ----------------------------------------------------------------------------
+// 2. SHG & MEMBERS
+// ----------------------------------------------------------------------------
+
+model Shg {
+  id                   Int       @id @default(autoincrement())
+  publicId             String    @unique @default(uuid()) @db.VarChar(36)
+  groupCode            String    @unique @db.VarChar(60)
+  externalGovId        String?   @unique @db.VarChar(100)
+  legacyCode           String?   @db.VarChar(100)
+  name                 String    @db.VarChar(150)
+  nameTe               String?   @db.VarChar(150)
+  classification       String    @default("RURAL") @db.VarChar(16)
+  organizationId       Int?
+  stateId              Int
+  districtId           Int
+  mandalId             Int
+  panchayatId          Int?
+  villageId            Int?
+  ulbId                Int?
+  wardNumber           String?   @db.VarChar(20)
+  formationDate        DateTime
+  meetingFrequency     String    @default("MONTHLY") @db.VarChar(24)
+  meetingDayOfMonth    Int       @default(10)
+  monthlySavingsTarget Decimal   @db.Decimal(14, 2)
+  verificationStatus   String    @default("PENDING") @db.VarChar(24)
+  operationalStatus    String    @default("ACTIVE") @db.VarChar(24)
+  grade                String?   @db.VarChar(10)
+  isDemo               Boolean   @default(true)
+  deletedAt            DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  organization       Organization?       @relation(fields: [organizationId], references: [id], map: "fk_shg_org")
+  state              State               @relation(fields: [stateId], references: [id], map: "fk_shg_state")
+  district           District            @relation(fields: [districtId], references: [id], map: "fk_shg_dist")
+  mandal             Mandal              @relation(fields: [mandalId], references: [id], map: "fk_shg_mandal")
+  panchayat          Panchayat?          @relation(fields: [panchayatId], references: [id], map: "fk_shg_panch")
+  village            Village?            @relation(fields: [villageId], references: [id], map: "fk_shg_vill")
+  ulb                UrbanLocalBody?     @relation(fields: [ulbId], references: [id], map: "fk_shg_ulb")
+
+  memberships        ShgMembership[]
+  leadership         ShgLeadership[]
+  bankAccounts       BankAccount[]
+  savingsAccounts    SavingsAccount[]
+  savingsSchedules   SavingsSchedule[]
+  savingsTransactions SavingsTransaction[]
+  financialAccounts  FinancialAccount[]
+  loanApplications   LoanApplication[]
+  loanAccounts       LoanAccount[]
+  payments           Payment[]
+  meetings           Meeting[]
+  schemeApplications SchemeApplication[]
+  businessProfiles   BusinessProfile[]
+  fieldAssignments   FieldAssignment[]
+  fieldVisits        FieldVisit[]
+  inspectionRecords  InspectionRecord[]
+  grievances         Grievance[]
+  geoScopes          UserGeographicScope[]
+
+  @@index([districtId, mandalId, villageId], map: "idx_shg_geo")
+  @@index([verificationStatus, operationalStatus], map: "idx_shg_status")
+  @@map("shgs")
+}
+
+model Member {
+  id                  Int       @id @default(autoincrement())
+  publicId            String    @unique @default(uuid()) @db.VarChar(36)
+  systemMemberCode    String    @unique @db.VarChar(60)
+  externalGovId       String?   @unique @db.VarChar(100)
+  fullName            String    @db.VarChar(150)
+  fullNameTe          String?   @db.VarChar(150)
+  guardianName        String    @db.VarChar(150)
+  phoneEncrypted      String    @db.VarChar(255)
+  phoneMasked         String    @db.VarChar(24)
+  dateOfBirth         DateTime
+  gender              String    @default("FEMALE") @db.VarChar(16)
+  socialCategory      String    @default("BC") @db.VarChar(24)
+  occupation          String?   @db.VarChar(100)
+  householdIncomeBand String?   @db.VarChar(40)
+  verificationStatus  String    @default("PENDING") @db.VarChar(24)
+  membershipStatus    String    @default("ACTIVE") @db.VarChar(24)
+  isDemo              Boolean   @default(true)
+  deletedAt           DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user                User?
+  memberships         ShgMembership[]
+  leadership          ShgLeadership[]
+  documents           MemberDocument[]
+  consents            MemberConsent[]
+  bankAccounts        BankAccount[]
+  savingsAccounts     SavingsAccount[]
+  savingsTransactions SavingsTransaction[]
+  loanApplications    LoanApplication[]
+  loanAccounts        LoanAccount[]
+  payments            Payment[]
+  meetingAttendance   MeetingAttendance[]
+  votingRecords       VotingRecord[]
+  schemeApplications  SchemeApplication[]
+  benefitRecords      BenefitRecord[]
+  trainingEnrollments TrainingEnrollment[]
+  certificates        Certificate[]
+  grievances          Grievance[]
+
+  @@index([verificationStatus, membershipStatus], map: "idx_member_status")
+  @@map("members")
+}
+
+model ShgMembership {
+  id           Int       @id @default(autoincrement())
+  publicId     String    @unique @default(uuid()) @db.VarChar(36)
+  shgId        Int
+  memberId     Int
+  roleInGroup  String    @default("MEMBER") @db.VarChar(32)
+  joinedAt     DateTime  @default(now())
+  exitedAt     DateTime?
+  status       String    @default("ACTIVE") @db.VarChar(24)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  shg    Shg    @relation(fields: [shgId], references: [id], map: "fk_memship_shg")
+  member Member @relation(fields: [memberId], references: [id], map: "fk_memship_member")
+
+  @@unique([shgId, memberId], map: "uq_shg_member")
+  @@index([memberId], map: "idx_memship_member")
+  @@map("shg_memberships")
+}
+
+model ShgLeadership {
+  id          Int       @id @default(autoincrement())
+  publicId    String    @unique @default(uuid()) @db.VarChar(36)
+  shgId       Int
+  memberId    Int
+  designation String    @db.VarChar(32) // PRESIDENT | SECRETARY | TREASURER
+  startDate   DateTime
+  endDate     DateTime?
+  isCurrent   Boolean   @default(true)
+  resolutionRef String? @db.VarChar(100)
+  createdAt   DateTime  @default(now())
+
+  shg    Shg    @relation(fields: [shgId], references: [id], map: "fk_lead_shg")
+  member Member @relation(fields: [memberId], references: [id], map: "fk_lead_member")
+
+  @@index([shgId, designation, isCurrent], map: "idx_lead_shg_desig")
+  @@map("shg_leadership")
+}
+
+model MemberDocument {
+  id              Int       @id @default(autoincrement())
+  publicId        String    @unique @default(uuid()) @db.VarChar(36)
+  memberId        Int
+  documentType    String    @db.VarChar(40)
+  referenceNumber String    @db.VarChar(80)
+  fileMetadataId  Int?
+  verificationStatus String @default("PENDING") @db.VarChar(24)
+  verifiedAt      DateTime?
+  verifiedByUserId Int?
+  createdAt       DateTime  @default(now())
+
+  member       Member        @relation(fields: [memberId], references: [id], map: "fk_mdoc_member")
+  fileMetadata FileMetadata? @relation(fields: [fileMetadataId], references: [id], map: "fk_mdoc_file")
+
+  @@index([memberId], map: "idx_mdoc_member")
+  @@map("member_documents")
+}
+
+model MemberConsent {
+  id           Int       @id @default(autoincrement())
+  publicId     String    @unique @default(uuid()) @db.VarChar(36)
+  memberId     Int
+  consentType  String    @db.VarChar(50) // DPDP_DATA_PROCESSING | SCHEME_DATA_SHARE | BANK_LINKAGE
+  policyVersion String   @db.VarChar(24)
+  granted      Boolean   @default(true)
+  grantedAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  channel      String    @default("WEB") @db.VarChar(24)
+
+  member Member @relation(fields: [memberId], references: [id], map: "fk_mcons_member")
+
+  @@index([memberId, consentType], map: "idx_mcons_member")
+  @@map("member_consents")
+}
+
+model VerificationRecord {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  entityType       String   @db.VarChar(40) // SHG | MEMBER | BANK_ACCOUNT
+  entityId         Int
+  status           String   @db.VarChar(24) // PENDING | VERIFIED | REJECTED
+  verifierUserId   Int?
+  notes            String?  @db.Text
+  verifiedAt       DateTime @default(now())
+
+  verifier User? @relation(fields: [verifierUserId], references: [id], map: "fk_verif_user")
+
+  @@index([entityType, entityId], map: "idx_verif_entity")
+  @@map("verification_records")
+}
+
+model BankAccount {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  ownerType        String   @db.VarChar(24) // SHG | MEMBER
+  shgId            Int?
+  memberId         Int?
+  bankName         String   @db.VarChar(120)
+  branchName       String?  @db.VarChar(120)
+  ifscCode         String   @db.VarChar(20)
+  accountEncrypted String   @db.VarChar(255)
+  accountMasked    String   @db.VarChar(32)
+  accountType      String   @default("SAVINGS") @db.VarChar(24)
+  isPrimary        Boolean  @default(true)
+  linkageStatus    String   @default("PENDING") @db.VarChar(24)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  shg    Shg?    @relation(fields: [shgId], references: [id], map: "fk_bank_shg")
+  member Member? @relation(fields: [memberId], references: [id], map: "fk_bank_member")
+
+  @@index([shgId], map: "idx_bank_shg")
+  @@index([memberId], map: "idx_bank_member")
+  @@map("bank_accounts")
+}
+
+// ----------------------------------------------------------------------------
+// 3. USERS & SECURITY
+// ----------------------------------------------------------------------------
+
+model User {
+  id                Int       @id @default(autoincrement())
+  publicId          String    @unique @default(uuid()) @db.VarChar(36)
+  username          String    @unique @db.VarChar(80)
+  email             String?   @unique @db.VarChar(150)
+  fullName          String    @db.VarChar(150)
+  fullNameTe        String?   @db.VarChar(150)
+  phoneMasked       String    @db.VarChar(24)
+  passwordHash      String    @db.VarChar(255)
+  preferredLanguage String    @default("en") @db.VarChar(8)
+  isActive          Boolean   @default(true)
+  isDemoAccount     Boolean   @default(true)
+  memberId          Int?      @unique
+  lastLoginAt       DateTime?
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  member               Member?                 @relation(fields: [memberId], references: [id], map: "fk_user_member")
+  userRoles            UserRole[]
+  geographicScopes     UserGeographicScope[]
+  refreshTokens        RefreshToken[]
+  loginSessions        LoginSession[]
+  securityEvents       SecurityEvent[]
+  verificationRecords  VerificationRecord[]
+  fieldOfficer         FieldOfficer?
+  auditLogs            AuditLog[]
+  approvalRequests     ApprovalRequest[]       @relation("ApprovalMaker")
+  approvalActions      ApprovalAction[]
+  notifications        Notification[]
+  notificationPrefs    NotificationPreference[]
+  grievanceAssignments GrievanceAssignment[]
+
+  @@map("users")
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  nameTe      String?  @db.VarChar(100)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(40)
+  description String?  @db.VarChar(255)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], map: "fk_ur_user")
+  role Role @relation(fields: [roleId], references: [id], map: "fk_ur_role")
+
+  @@unique([userId, roleId], map: "uq_user_role")
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           Int @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+
+  role       Role       @relation(fields: [roleId], references: [id], map: "fk_rp_role")
+  permission Permission @relation(fields: [permissionId], references: [id], map: "fk_rp_perm")
+
+  @@unique([roleId, permissionId], map: "uq_role_perm")
+  @@map("role_permissions")
+}
+
+model UserGeographicScope {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  scopeLevel String   @db.VarChar(24) // STATE | DISTRICT | MANDAL | PANCHAYAT | VILLAGE | ULB | SHG
+  stateId    Int?
+  districtId Int?
+  mandalId   Int?
+  panchayatId Int?
+  villageId  Int?
+  ulbId      Int?
+  shgId      Int?
+  createdAt  DateTime @default(now())
+
+  user      User            @relation(fields: [userId], references: [id], map: "fk_ugs_user")
+  state     State?          @relation(fields: [stateId], references: [id], map: "fk_ugs_state")
+  district  District?       @relation(fields: [districtId], references: [id], map: "fk_ugs_dist")
+  mandal    Mandal?         @relation(fields: [mandalId], references: [id], map: "fk_ugs_mandal")
+  panchayat Panchayat?      @relation(fields: [panchayatId], references: [id], map: "fk_ugs_panch")
+  village   Village?        @relation(fields: [villageId], references: [id], map: "fk_ugs_vill")
+  ulb       UrbanLocalBody? @relation(fields: [ulbId], references: [id], map: "fk_ugs_ulb")
+  shg       Shg?            @relation(fields: [shgId], references: [id], map: "fk_ugs_shg")
+
+  @@index([userId, scopeLevel], map: "idx_ugs_user_level")
+  @@map("user_geographic_scopes")
+}
+
+model RefreshToken {
+  id                Int       @id @default(autoincrement())
+  publicId          String    @unique @default(uuid()) @db.VarChar(36)
+  userId            Int
+  tokenHash         String    @unique @db.VarChar(191)
+  familyId          String    @db.VarChar(36)
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  replacedByTokenId Int?
+  deviceInfo        String?   @db.VarChar(191)
+  ipAddress         String?   @db.VarChar(64)
+  createdAt         DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], map: "fk_rt_user")
+
+  @@index([userId, familyId], map: "idx_rt_user_fam")
+  @@map("refresh_tokens")
+}
+
+model LoginSession {
+  id         Int       @id @default(autoincrement())
+  publicId   String    @unique @default(uuid()) @db.VarChar(36)
+  userId     Int
+  familyId   String    @db.VarChar(36)
+  userAgent  String?   @db.VarChar(255)
+  ipAddress  String?   @db.VarChar(64)
+  startedAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  endedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], map: "fk_sess_user")
+
+  @@index([userId], map: "idx_sess_user")
+  @@map("login_sessions")
+}
+
+model SecurityEvent {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  eventType  String   @db.VarChar(60)
+  severity   String   @default("INFO") @db.VarChar(16)
+  ipAddress  String?  @db.VarChar(64)
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], map: "fk_secev_user")
+
+  @@index([eventType, createdAt], map: "idx_secev_type")
+  @@map("security_events")
+}
+
+// ----------------------------------------------------------------------------
+// 4. SAVINGS & ACCOUNTING (APPEND-ONLY FINANCIAL LEDGER)
+// ----------------------------------------------------------------------------
+
+model SavingsAccount {
+  id                 Int      @id @default(autoincrement())
+  publicId           String   @unique @default(uuid()) @db.VarChar(36)
+  accountNumber      String   @unique @db.VarChar(50)
+  shgId              Int
+  memberId           Int?
+  accountScope       String   @default("MEMBER") @db.VarChar(16) // MEMBER | SHG_CORPUS
+  currentBalance     Decimal  @default(0.00) @db.Decimal(14, 2)
+  totalDeposited     Decimal  @default(0.00) @db.Decimal(14, 2)
+  totalWithdrawn     Decimal  @default(0.00) @db.Decimal(14, 2)
+  status             String   @default("ACTIVE") @db.VarChar(24)
+  version            Int      @default(1) // Optimistic concurrency control
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  shg          Shg                  @relation(fields: [shgId], references: [id], map: "fk_savacc_shg")
+  member       Member?              @relation(fields: [memberId], references: [id], map: "fk_savacc_mem")
+  transactions SavingsTransaction[]
+
+  @@unique([shgId, memberId, accountScope], map: "uq_savacc_shg_mem")
+  @@map("savings_accounts")
+}
+
+model SavingsSchedule {
+  id          Int      @id @default(autoincrement())
+  publicId    String   @unique @default(uuid()) @db.VarChar(36)
+  shgId       Int
+  periodMonth String   @db.VarChar(7) // YYYY-MM
+  dueDate     DateTime
+  targetPerMember Decimal @db.Decimal(14, 2)
+  expectedTotal   Decimal @db.Decimal(14, 2)
+  collectedTotal  Decimal @default(0.00) @db.Decimal(14, 2)
+  status      String   @default("OPEN") @db.VarChar(24)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  shg Shg @relation(fields: [shgId], references: [id], map: "fk_savsch_shg")
+
+  @@unique([shgId, periodMonth], map: "uq_savsch_shg_month")
+  @@map("savings_schedules")
+}
+
+model SavingsTransaction {
+  id                   Int       @id @default(autoincrement())
+  publicId             String    @unique @default(uuid()) @db.VarChar(36)
+  transactionNumber    String    @unique @db.VarChar(60)
+  savingsAccountId     Int
+  shgId                Int
+  memberId             Int?
+  transactionType      String    @db.VarChar(24) // DEPOSIT | INTEREST | REVERSAL | ADJUSTMENT
+  amount               Decimal   @db.Decimal(14, 2)
+  balanceAfter         Decimal   @db.Decimal(14, 2)
+  paymentMethod        String    @db.VarChar(24)
+  transactionReference String    @unique @db.VarChar(100)
+  transactionDate      DateTime
+  recordedByUserId     Int
+  verificationStatus   String    @default("PENDING") @db.VarChar(24) // PENDING | VERIFIED | REJECTED
+  verifiedByUserId     Int?
+  verifiedAt           DateTime?
+  auditReference       String    @db.VarChar(60)
+  remarks              String?   @db.VarChar(300)
+  isReversed           Boolean   @default(false)
+  createdAt            DateTime  @default(now())
+
+  savingsAccount SavingsAccount        @relation(fields: [savingsAccountId], references: [id], map: "fk_savtx_acc")
+  shg            Shg                   @relation(fields: [shgId], references: [id], map: "fk_savtx_shg")
+  member         Member?               @relation(fields: [memberId], references: [id], map: "fk_savtx_mem")
+  adjustments    FinancialAdjustment[]
+  receipt        Receipt?
+
+  @@index([shgId, transactionDate], map: "idx_savtx_shg_date")
+  @@index([memberId, transactionDate], map: "idx_savtx_mem_date")
+  @@map("savings_transactions")
+}
+
+model FinancialAccount {
+  id          Int      @id @default(autoincrement())
+  publicId    String   @unique @default(uuid()) @db.VarChar(36)
+  shgId       Int?
+  code        String   @unique @db.VarChar(40)
+  name        String   @db.VarChar(150)
+  accountType String   @db.VarChar(24) // ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  balance     Decimal  @default(0.00) @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+
+  shg          Shg?               @relation(fields: [shgId], references: [id], map: "fk_finacc_shg")
+  journalLines JournalEntryLine[]
+
+  @@index([shgId], map: "idx_finacc_shg")
+  @@map("financial_accounts")
+}
+
+model JournalEntry {
+  id             Int      @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @db.VarChar(36)
+  entryNumber    String   @unique @db.VarChar(60)
+  referenceType  String   @db.VarChar(40)
+  referenceId    Int
+  entryDate      DateTime
+  narration      String   @db.VarChar(300)
+  postedByUserId Int
+  createdAt      DateTime @default(now())
+
+  lines JournalEntryLine[]
+
+  @@index([referenceType, referenceId], map: "idx_je_ref")
+  @@map("journal_entries")
+}
+
+model JournalEntryLine {
+  id                 Int     @id @default(autoincrement())
+  journalEntryId     Int
+  financialAccountId Int
+  debit              Decimal @default(0.00) @db.Decimal(14, 2)
+  credit             Decimal @default(0.00) @db.Decimal(14, 2)
+  memo               String? @db.VarChar(200)
+
+  journalEntry     JournalEntry     @relation(fields: [journalEntryId], references: [id], map: "fk_jel_je")
+  financialAccount FinancialAccount @relation(fields: [financialAccountId], references: [id], map: "fk_jel_acc")
+
+  @@index([journalEntryId], map: "idx_jel_je")
+  @@map("journal_entry_lines")
+}
+
+model FinancialAdjustment {
+  id                    Int      @id @default(autoincrement())
+  publicId              String   @unique @default(uuid()) @db.VarChar(36)
+  adjustmentNumber      String   @unique @db.VarChar(60)
+  originalTransactionId Int
+  adjustmentType        String   @db.VarChar(32) // REVERSAL | CORRECTION_CREDIT | CORRECTION_DEBIT
+  amount                Decimal  @db.Decimal(14, 2)
+  reason                String   @db.Text
+  createdByUserId       Int
+  approvedByUserId      Int?
+  status                String   @default("POSTED") @db.VarChar(24)
+  createdAt             DateTime @default(now())
+
+  originalTransaction SavingsTransaction @relation(fields: [originalTransactionId], references: [id], map: "fk_adj_savtx")
+
+  @@index([originalTransactionId], map: "idx_adj_savtx")
+  @@map("financial_adjustments")
+}
+
+model Receipt {
+  id                   Int      @id @default(autoincrement())
+  publicId             String   @unique @default(uuid()) @db.VarChar(36)
+  receiptNumber        String   @unique @db.VarChar(60)
+  verificationCode     String   @unique @db.VarChar(64)
+  receiptType          String   @db.VarChar(32) // SAVINGS | LOAN_REPAYMENT | PAYMENT
+  savingsTransactionId Int?     @unique
+  loanRepaymentId      Int?     @unique
+  paymentId            Int?     @unique
+  amount               Decimal  @db.Decimal(14, 2)
+  issuedAt             DateTime @default(now())
+  issuedByUserId       Int
+
+  savingsTransaction SavingsTransaction? @relation(fields: [savingsTransactionId], references: [id], map: "fk_rcpt_savtx")
+  loanRepayment      LoanRepayment?      @relation(fields: [loanRepaymentId], references: [id], map: "fk_rcpt_repay")
+  payment            Payment?            @relation(fields: [paymentId], references: [id], map: "fk_rcpt_pay")
+
+  @@map("receipts")
+}
+
+// ----------------------------------------------------------------------------
+// 5. LOANS (SEPARATE PRINCIPAL, INTEREST, FEES, REPAYMENT ALLOCATIONS)
+// ----------------------------------------------------------------------------
+
+model LoanApplication {
+  id                 Int       @id @default(autoincrement())
+  publicId           String    @unique @default(uuid()) @db.VarChar(36)
+  applicationNumber  String    @unique @db.VarChar(60)
+  shgId              Int
+  memberId           Int
+  lenderCategory     String    @db.VarChar(32) // INTERNAL_SHG | BANK_LINKED | STREE_NIDHI | MF_PARTNER
+  lenderName         String    @db.VarChar(150)
+  purpose            String    @db.VarChar(300)
+  requestedPrincipal Decimal   @db.Decimal(14, 2)
+  annualInterestRate Decimal   @db.Decimal(5, 2)
+  tenureMonths       Int
+  groupResolutionRef String    @db.VarChar(100)
+  resolutionDate     DateTime
+  status             String    @default("SUBMITTED") @db.VarChar(32)
+  submittedByUserId  Int
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  shg         Shg            @relation(fields: [shgId], references: [id], map: "fk_lapp_shg")
+  member      Member         @relation(fields: [memberId], references: [id], map: "fk_lapp_mem")
+  approvals   LoanApproval[]
+  loanAccount LoanAccount?
+
+  @@index([shgId, status], map: "idx_lapp_shg_status")
+  @@map("loan_applications")
+}
+
+model LoanApproval {
+  id                Int      @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @db.VarChar(36)
+  loanApplicationId Int
+  approverUserId    Int
+  decision          String   @db.VarChar(24) // APPROVED | REJECTED | RETURNED
+  sanctionedAmount  Decimal? @db.Decimal(14, 2)
+  externalSanctionRef String? @db.VarChar(100)
+  remarks           String?  @db.Text
+  decidedAt         DateTime @default(now())
+
+  loanApplication LoanApplication @relation(fields: [loanApplicationId], references: [id], map: "fk_lappr_app")
+
+  @@index([loanApplicationId], map: "idx_lappr_app")
+  @@map("loan_approvals")
+}
+
+model LoanAccount {
+  id                   Int       @id @default(autoincrement())
+  publicId             String    @unique @default(uuid()) @db.VarChar(36)
+  loanNumber           String    @unique @db.VarChar(60)
+  externalLenderRef    String?   @db.VarChar(100)
+  loanApplicationId    Int       @unique
+  shgId                Int
+  memberId             Int
+  lenderCategory       String    @db.VarChar(32)
+  lenderName           String    @db.VarChar(150)
+  sanctionedPrincipal  Decimal   @db.Decimal(14, 2)
+  disbursedPrincipal   Decimal   @default(0.00) @db.Decimal(14, 2)
+  annualInterestRate   Decimal   @db.Decimal(5, 2)
+  tenureMonths         Int
+  outstandingPrincipal Decimal   @default(0.00) @db.Decimal(14, 2)
+  outstandingInterest  Decimal   @default(0.00) @db.Decimal(14, 2)
+  outstandingFees      Decimal   @default(0.00) @db.Decimal(14, 2)
+  totalRepaidPrincipal Decimal   @default(0.00) @db.Decimal(14, 2)
+  totalRepaidInterest  Decimal   @default(0.00) @db.Decimal(14, 2)
+  status               String    @default("SANCTIONED") @db.VarChar(24) // SANCTIONED | DISBURSED | ACTIVE | OVERDUE | CLOSED
+  disbursedAt          DateTime?
+  closedAt             DateTime?
+  version              Int       @default(1)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  loanApplication LoanApplication    @relation(fields: [loanApplicationId], references: [id], map: "fk_lacc_app")
+  shg             Shg                @relation(fields: [shgId], references: [id], map: "fk_lacc_shg")
+  member          Member             @relation(fields: [memberId], references: [id], map: "fk_lacc_mem")
+  disbursements   LoanDisbursement[]
+  schedules       LoanSchedule[]
+  repayments      LoanRepayment[]
+  closure         LoanClosure?
+
+  @@index([shgId, status], map: "idx_lacc_shg_status")
+  @@index([memberId, status], map: "idx_lacc_mem_status")
+  @@map("loan_accounts")
+}
+
+model LoanDisbursement {
+  id                  Int      @id @default(autoincrement())
+  publicId            String   @unique @default(uuid()) @db.VarChar(36)
+  disbursementRef     String   @unique @db.VarChar(60)
+  loanAccountId       Int
+  amount              Decimal  @db.Decimal(14, 2)
+  mode                String   @db.VarChar(24) // BANK_TRANSFER | STREE_NIDHI_TRF | INTERNAL_CASH
+  disbursementDate    DateTime
+  recordedByUserId    Int
+  createdAt           DateTime @default(now())
+
+  loanAccount LoanAccount @relation(fields: [loanAccountId], references: [id], map: "fk_ldisb_acc")
+
+  @@index([loanAccountId], map: "idx_ldisb_acc")
+  @@map("loan_disbursements")
+}
+
+model LoanSchedule {
+  id              Int      @id @default(autoincrement())
+  publicId        String   @unique @default(uuid()) @db.VarChar(36)
+  loanAccountId   Int
+  version         Int      @default(1)
+  generatedAt     DateTime @default(now())
+  totalPrincipal  Decimal  @db.Decimal(14, 2)
+  totalInterest   Decimal  @db.Decimal(14, 2)
+
+  loanAccount  LoanAccount   @relation(fields: [loanAccountId], references: [id], map: "fk_lsch_acc")
+  installments EmiSchedule[]
+
+  @@index([loanAccountId], map: "idx_lsch_acc")
+  @@map("loan_schedules")
+}
+
+model EmiSchedule {
+  id                 Int       @id @default(autoincrement())
+  publicId           String    @unique @default(uuid()) @db.VarChar(36)
+  loanScheduleId     Int
+  installmentNumber  Int
+  dueDate            DateTime
+  principalDue       Decimal   @db.Decimal(14, 2)
+  interestDue        Decimal   @db.Decimal(14, 2)
+  feeDue             Decimal   @default(0.00) @db.Decimal(14, 2)
+  totalDue           Decimal   @db.Decimal(14, 2)
+  principalPaid      Decimal   @default(0.00) @db.Decimal(14, 2)
+  interestPaid       Decimal   @default(0.00) @db.Decimal(14, 2)
+  feePaid            Decimal   @default(0.00) @db.Decimal(14, 2)
+  status             String    @default("PENDING") @db.VarChar(24) // PENDING | PARTIAL | PAID | OVERDUE
+  paidAt             DateTime?
+
+  loanSchedule LoanSchedule          @relation(fields: [loanScheduleId], references: [id], map: "fk_emi_sch")
+  allocations  RepaymentAllocation[]
+
+  @@unique([loanScheduleId, installmentNumber], map: "uq_emi_inst")
+  @@index([dueDate, status], map: "idx_emi_due_status")
+  @@map("emi_schedule")
+}
+
+model LoanRepayment {
+  id                 Int      @id @default(autoincrement())
+  publicId           String   @unique @default(uuid()) @db.VarChar(36)
+  repaymentNumber    String   @unique @db.VarChar(60)
+  loanAccountId      Int
+  totalAmount        Decimal  @db.Decimal(14, 2)
+  principalAllocated Decimal  @db.Decimal(14, 2)
+  interestAllocated  Decimal  @db.Decimal(14, 2)
+  feeAllocated       Decimal  @default(0.00) @db.Decimal(14, 2)
+  paymentMethod      String   @db.VarChar(24)
+  paymentReference   String   @unique @db.VarChar(100)
+  repaymentDate      DateTime
+  recordedByUserId   Int
+  verificationStatus String   @default("VERIFIED") @db.VarChar(24)
+  remarks            String?  @db.VarChar(300)
+  createdAt          DateTime @default(now())
+
+  loanAccount LoanAccount           @relation(fields: [loanAccountId], references: [id], map: "fk_lrep_acc")
+  allocations RepaymentAllocation[]
+  receipt     Receipt?
+
+  @@index([loanAccountId, repaymentDate], map: "idx_lrep_acc_date")
+  @@map("loan_repayments")
+}
+
+model RepaymentAllocation {
+  id              Int     @id @default(autoincrement())
+  loanRepaymentId Int
+  emiScheduleId   Int
+  principalAmount Decimal @db.Decimal(14, 2)
+  interestAmount  Decimal @db.Decimal(14, 2)
+  feeAmount       Decimal @default(0.00) @db.Decimal(14, 2)
+
+  loanRepayment LoanRepayment @relation(fields: [loanRepaymentId], references: [id], map: "fk_ralloc_rep")
+  emiSchedule   EmiSchedule   @relation(fields: [emiScheduleId], references: [id], map: "fk_ralloc_emi")
+
+  @@index([loanRepaymentId], map: "idx_ralloc_rep")
+  @@index([emiScheduleId], map: "idx_ralloc_emi")
+  @@map("repayment_allocations")
+}
+
+model LoanClosure {
+  id             Int      @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @db.VarChar(36)
+  loanAccountId  Int      @unique
+  closureNumber  String   @unique @db.VarChar(60)
+  closedByUserId Int
+  waiverAmount   Decimal  @default(0.00) @db.Decimal(14, 2)
+  remarks        String?  @db.Text
+  closedAt       DateTime @default(now())
+
+  loanAccount LoanAccount @relation(fields: [loanAccountId], references: [id], map: "fk_lclose_acc")
+
+  @@map("loan_closures")
+}
+
+// ----------------------------------------------------------------------------
+// 6. PAYMENTS & RECONCILIATION
+// ----------------------------------------------------------------------------
+
+model Payment {
+  id                 Int       @id @default(autoincrement())
+  publicId           String    @unique @default(uuid()) @db.VarChar(36)
+  paymentNumber      String    @unique @db.VarChar(60)
+  shgId              Int?
+  memberId           Int?
+  purposeType        String    @db.VarChar(32)
+  purposeRefId       Int?
+  amount             Decimal   @db.Decimal(14, 2)
+  paymentMethod      String    @db.VarChar(24)
+  paymentReference   String    @unique @db.VarChar(100)
+  providerName       String    @db.VarChar(80)
+  providerReference  String?   @db.VarChar(120)
+  paymentStatus      String    @default("RECORDED_PENDING_CONFIRMATION") @db.VarChar(40)
+  verificationStatus String    @default("UNVERIFIED") @db.VarChar(24)
+  recordedByUserId   Int
+  confirmedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  shg                 Shg?                   @relation(fields: [shgId], references: [id], map: "fk_pay_shg")
+  member              Member?                @relation(fields: [memberId], references: [id], map: "fk_pay_mem")
+  references          PaymentReference[]
+  providerEvents      PaymentProviderEvent[]
+  reconciliationItems ReconciliationItem[]
+  receipt             Receipt?
+
+  @@index([paymentStatus, verificationStatus], map: "idx_pay_status")
+  @@map("payments")
+}
+
+model PaymentReference {
+  id         Int      @id @default(autoincrement())
+  paymentId  Int
+  refType    String   @db.VarChar(32) // UTR | UPI_RRN | RECEIPT | BANK_SLIP
+  refValue   String   @db.VarChar(120)
+  createdAt  DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], map: "fk_payref_pay")
+
+  @@unique([refType, refValue], map: "uq_payref_val")
+  @@map("payment_references")
+}
+
+model PaymentProviderEvent {
+  id              Int      @id @default(autoincrement())
+  publicId        String   @unique @default(uuid()) @db.VarChar(36)
+  paymentId       Int?
+  providerName    String   @db.VarChar(80)
+  providerEventId String   @unique @db.VarChar(120)
+  eventType       String   @db.VarChar(50)
+  paymentRef      String?  @db.VarChar(100)
+  amount          Decimal  @db.Decimal(14, 2)
+  payload         Json
+  processed       Boolean  @default(false)
+  receivedAt      DateTime @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], map: "fk_ppe_pay")
+
+  @@index([paymentRef], map: "idx_ppe_ref")
+  @@map("payment_provider_events")
+}
+
+model PaymentReconciliationRun {
+  id              Int      @id @default(autoincrement())
+  publicId        String   @unique @default(uuid()) @db.VarChar(36)
+  runNumber       String   @unique @db.VarChar(60)
+  periodStart     DateTime
+  periodEnd       DateTime
+  expectedTotal   Decimal  @db.Decimal(14, 2)
+  recordedTotal   Decimal  @db.Decimal(14, 2)
+  confirmedTotal  Decimal  @db.Decimal(14, 2)
+  varianceAmount  Decimal  @db.Decimal(14, 2)
+  matchedCount    Int      @default(0)
+  exceptionCount  Int      @default(0)
+  status          String   @default("COMPLETED") @db.VarChar(24)
+  runByUserId     Int
+  createdAt       DateTime @default(now())
+
+  items      ReconciliationItem[]
+  exceptions ReconciliationException[]
+
+  @@map("payment_reconciliation_runs")
+}
+
+model ReconciliationItem {
+  id                 Int     @id @default(autoincrement())
+  reconciliationRunId Int
+  paymentId          Int?
+  expectedAmount     Decimal @db.Decimal(14, 2)
+  recordedAmount     Decimal @db.Decimal(14, 2)
+  confirmedAmount    Decimal @db.Decimal(14, 2)
+  difference         Decimal @db.Decimal(14, 2)
+  status             String  @db.VarChar(32) // MATCHED | AMOUNT_MISMATCH | UNMATCHED | DUPLICATE
+
+  run     PaymentReconciliationRun @relation(fields: [reconciliationRunId], references: [id], map: "fk_recitem_run")
+  payment Payment?                 @relation(fields: [paymentId], references: [id], map: "fk_recitem_pay")
+
+  @@index([reconciliationRunId], map: "idx_recitem_run")
+  @@map("reconciliation_items")
+}
+
+model ReconciliationException {
+  id                  Int       @id @default(autoincrement())
+  publicId            String    @unique @default(uuid()) @db.VarChar(36)
+  reconciliationRunId Int?
+  exceptionType       String    @db.VarChar(40) // UNMATCHED_PAYMENT | DUPLICATE_REF | AMOUNT_DIFF | UNCONFIRMED
+  paymentRef          String?   @db.VarChar(100)
+  expectedAmount      Decimal   @default(0.00) @db.Decimal(14, 2)
+  receivedAmount      Decimal   @default(0.00) @db.Decimal(14, 2)
+  status              String    @default("OPEN") @db.VarChar(24) // OPEN | RESOLVED | ESCALATED
+  resolutionNotes     String?   @db.Text
+  resolvedByUserId    Int?
+  resolvedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  run PaymentReconciliationRun? @relation(fields: [reconciliationRunId], references: [id], map: "fk_recexc_run")
+
+  @@index([status], map: "idx_recexc_status")
+  @@map("reconciliation_exceptions")
+}
+
+model IdempotencyRecord {
+  id             Int      @id @default(autoincrement())
+  idempotencyKey String   @unique @db.VarChar(120)
+  endpoint       String   @db.VarChar(150)
+  requestHash    String   @db.VarChar(64)
+  responseCode   Int
+  responseBody   Json
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@index([expiresAt], map: "idx_idem_exp")
+  @@map("idempotency_records")
+}
+
+// ----------------------------------------------------------------------------
+// 7. MEETINGS
+// ----------------------------------------------------------------------------
+
+model Meeting {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  meetingCode  String   @unique @db.VarChar(50)
+  shgId        Int
+  title        String   @db.VarChar(180)
+  meetingType  String   @db.VarChar(32)
+  scheduledAt  DateTime
+  venue        String   @db.VarChar(180)
+  agenda       String   @db.Text
+  status       String   @default("SCHEDULED") @db.VarChar(24) // SCHEDULED | COMPLETED | CANCELLED
+  createdByUserId Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  shg         Shg                 @relation(fields: [shgId], references: [id], map: "fk_meet_shg")
+  attendance  MeetingAttendance[]
+  minutes     MeetingMinute[]
+  resolutions MeetingResolution[]
+  actionItems MeetingActionItem[]
+  votes       VotingRecord[]
+
+  @@index([shgId, scheduledAt], map: "idx_meet_shg_date")
+  @@map("meetings")
+}
+
+model MeetingAttendance {
+  id        Int      @id @default(autoincrement())
+  meetingId Int
+  memberId  Int
+  status    String   @db.VarChar(20) // PRESENT | ABSENT | EXCUSED
+  markedAt  DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], map: "fk_matt_meet")
+  member  Member  @relation(fields: [memberId], references: [id], map: "fk_matt_mem")
+
+  @@unique([meetingId, memberId], map: "uq_matt_meet_mem")
+  @@map("meeting_attendance")
+}
+
+model MeetingMinute {
+  id             Int      @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @db.VarChar(36)
+  meetingId      Int
+  summary        String   @db.Text
+  recordedByUserId Int
+  recordedAt     DateTime @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], map: "fk_mmin_meet")
+
+  @@index([meetingId], map: "idx_mmin_meet")
+  @@map("meeting_minutes")
+}
+
+model MeetingResolution {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  meetingId        Int
+  resolutionNumber String   @db.VarChar(60)
+  subject          String   @db.VarChar(200)
+  decisionText     String   @db.Text
+  status           String   @default("PASSED") @db.VarChar(24)
+  createdAt        DateTime @default(now())
+
+  meeting Meeting        @relation(fields: [meetingId], references: [id], map: "fk_mres_meet")
+  votes   VotingRecord[]
+
+  @@index([meetingId], map: "idx_mres_meet")
+  @@map("meeting_resolutions")
+}
+
+model MeetingActionItem {
+  id          Int       @id @default(autoincrement())
+  publicId    String    @unique @default(uuid()) @db.VarChar(36)
+  meetingId   Int
+  title       String    @db.VarChar(200)
+  assignedTo  String?   @db.VarChar(120)
+  dueDate     DateTime?
+  status      String    @default("OPEN") @db.VarChar(24)
+  createdAt   DateTime  @default(now())
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], map: "fk_mact_meet")
+
+  @@index([meetingId], map: "idx_mact_meet")
+  @@map("meeting_action_items")
+}
+
+model VotingRecord {
+  id           Int      @id @default(autoincrement())
+  meetingId    Int
+  resolutionId Int
+  memberId     Int
+  vote         String   @db.VarChar(16) // FOR | AGAINST | ABSTAIN
+  votedAt      DateTime @default(now())
+
+  meeting    Meeting           @relation(fields: [meetingId], references: [id], map: "fk_vote_meet")
+  resolution MeetingResolution @relation(fields: [resolutionId], references: [id], map: "fk_vote_res")
+  member     Member            @relation(fields: [memberId], references: [id], map: "fk_vote_mem")
+
+  @@unique([resolutionId, memberId], map: "uq_vote_res_mem")
+  @@map("voting_records")
+}
+
+// ----------------------------------------------------------------------------
+// 8. SCHEMES
+// ----------------------------------------------------------------------------
+
+model Scheme {
+  id               Int       @id @default(autoincrement())
+  publicId         String    @unique @default(uuid()) @db.VarChar(36)
+  code             String    @unique @db.VarChar(40)
+  name             String    @db.VarChar(180)
+  nameTe           String?   @db.VarChar(180)
+  department       String    @db.VarChar(120)
+  description      String    @db.Text
+  benefitSummary   String    @db.VarChar(255)
+  isDemoCatalogue  Boolean   @default(true)
+  isActive         Boolean   @default(true)
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  eligibilityRules SchemeEligibilityRule[]
+  applications     SchemeApplication[]
+
+  @@map("schemes")
+}
+
+model SchemeEligibilityRule {
+  id          Int     @id @default(autoincrement())
+  schemeId    Int
+  ruleKey     String  @db.VarChar(60)
+  ruleValue   String  @db.VarChar(120)
+  description String  @db.VarChar(255)
+
+  scheme Scheme @relation(fields: [schemeId], references: [id], map: "fk_schrule_sch")
+
+  @@index([schemeId], map: "idx_schrule_sch")
+  @@map("scheme_eligibility_rules")
+}
+
+model SchemeApplication {
+  id                      Int      @id @default(autoincrement())
+  publicId                String   @unique @default(uuid()) @db.VarChar(36)
+  applicationNumber       String   @unique @db.VarChar(60)
+  schemeId                Int
+  shgId                   Int
+  memberId                Int
+  consentGranted          Boolean  @default(true)
+  status                  String   @default("SUBMITTED") @db.VarChar(32)
+  departmentVerification  String   @default("NOT_VERIFIED_EXTERNAL") @db.VarChar(32)
+  submittedAt             DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  scheme        Scheme                @relation(fields: [schemeId], references: [id], map: "fk_sapp_sch")
+  shg           Shg                   @relation(fields: [shgId], references: [id], map: "fk_sapp_shg")
+  member        Member                @relation(fields: [memberId], references: [id], map: "fk_sapp_mem")
+  documents     SchemeDocument[]
+  statusHistory SchemeStatusHistory[]
+  benefits      BenefitRecord[]
+
+  @@index([schemeId, status], map: "idx_sapp_sch_status")
+  @@map("scheme_applications")
+}
+
+model SchemeDocument {
+  id                  Int    @id @default(autoincrement())
+  schemeApplicationId Int
+  documentName        String @db.VarChar(120)
+  documentRef         String @db.VarChar(120)
+  verified            Boolean @default(false)
+
+  schemeApplication SchemeApplication @relation(fields: [schemeApplicationId], references: [id], map: "fk_sdoc_app")
+
+  @@map("scheme_documents")
+}
+
+model SchemeStatusHistory {
+  id                  Int      @id @default(autoincrement())
+  schemeApplicationId Int
+  fromStatus          String?  @db.VarChar(32)
+  toStatus            String   @db.VarChar(32)
+  changedByUserId     Int
+  remarks             String?  @db.VarChar(300)
+  changedAt           DateTime @default(now())
+
+  schemeApplication SchemeApplication @relation(fields: [schemeApplicationId], references: [id], map: "fk_shist_app")
+
+  @@index([schemeApplicationId], map: "idx_shist_app")
+  @@map("scheme_status_history")
+}
+
+model BenefitRecord {
+  id                  Int      @id @default(autoincrement())
+  publicId            String   @unique @default(uuid()) @db.VarChar(36)
+  schemeApplicationId Int
+  memberId            Int
+  benefitType         String   @db.VarChar(60)
+  amount              Decimal  @db.Decimal(14, 2)
+  disbursementRef     String?  @db.VarChar(100)
+  status              String   @default("TRACKED_DEMO") @db.VarChar(24)
+  recordedAt          DateTime @default(now())
+
+  schemeApplication SchemeApplication @relation(fields: [schemeApplicationId], references: [id], map: "fk_ben_app")
+  member            Member            @relation(fields: [memberId], references: [id], map: "fk_ben_mem")
+
+  @@index([memberId], map: "idx_ben_mem")
+  @@map("benefit_records")
+}
+
+// ----------------------------------------------------------------------------
+// 9. BUSINESS & MARKETPLACE
+// ----------------------------------------------------------------------------
+
+model BusinessProfile {
+  id           Int       @id @default(autoincrement())
+  publicId     String    @unique @default(uuid()) @db.VarChar(36)
+  shgId        Int
+  businessName String    @db.VarChar(150)
+  sector       String    @db.VarChar(80)
+  description  String?   @db.Text
+  status       String    @default("ACTIVE") @db.VarChar(24)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  shg       Shg               @relation(fields: [shgId], references: [id], map: "fk_bus_shg")
+  products  Product[]
+  orders    Order[]
+  sales     Sale[]
+  expenses  BusinessExpense[]
+
+  @@index([shgId], map: "idx_bus_shg")
+  @@map("business_profiles")
+}
+
+model ProductCategory {
+  id       Int       @id @default(autoincrement())
+  code     String    @unique @db.VarChar(40)
+  name     String    @db.VarChar(100)
+  nameTe   String?   @db.VarChar(100)
+
+  products Product[]
+
+  @@map("product_categories")
+}
+
+model Product {
+  id                Int       @id @default(autoincrement())
+  publicId          String    @unique @default(uuid()) @db.VarChar(36)
+  businessProfileId Int
+  categoryId        Int
+  sku               String    @unique @db.VarChar(60)
+  name              String    @db.VarChar(150)
+  nameTe            String?   @db.VarChar(150)
+  unit              String    @db.VarChar(32)
+  unitPrice         Decimal   @db.Decimal(14, 2)
+  stockQuantity     Int       @default(0)
+  isActive          Boolean   @default(true)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  businessProfile BusinessProfile        @relation(fields: [businessProfileId], references: [id], map: "fk_prod_bus")
+  category        ProductCategory        @relation(fields: [categoryId], references: [id], map: "fk_prod_cat")
+  inventoryTx     InventoryTransaction[]
+  orderItems      OrderItem[]
+
+  @@index([businessProfileId], map: "idx_prod_bus")
+  @@map("products")
+}
+
+model InventoryTransaction {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  txType    String   @db.VarChar(24) // RESTOCK | SALE | ADJUSTMENT
+  quantity  Int
+  remarks   String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], map: "fk_inv_prod")
+
+  @@index([productId], map: "idx_inv_prod")
+  @@map("inventory_transactions")
+}
+
+model Order {
+  id                Int      @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @db.VarChar(36)
+  orderNumber       String   @unique @db.VarChar(60)
+  businessProfileId Int
+  buyerName         String   @db.VarChar(150)
+  totalAmount       Decimal  @db.Decimal(14, 2)
+  status            String   @default("CONFIRMED") @db.VarChar(24)
+  orderedAt         DateTime @default(now())
+
+  businessProfile BusinessProfile @relation(fields: [businessProfileId], references: [id], map: "fk_ord_bus")
+  items           OrderItem[]
+  sale            Sale?
+
+  @@index([businessProfileId], map: "idx_ord_bus")
+  @@map("orders")
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  orderId   Int
+  productId Int
+  quantity  Int
+  unitPrice Decimal @db.Decimal(14, 2)
+  lineTotal Decimal @db.Decimal(14, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], map: "fk_oi_ord")
+  product Product @relation(fields: [productId], references: [id], map: "fk_oi_prod")
+
+  @@index([orderId], map: "idx_oi_ord")
+  @@map("order_items")
+}
+
+model Sale {
+  id                Int      @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @db.VarChar(36)
+  businessProfileId Int
+  orderId           Int?     @unique
+  saleRef           String   @unique @db.VarChar(60)
+  amount            Decimal  @db.Decimal(14, 2)
+  saleDate          DateTime @default(now())
+
+  businessProfile BusinessProfile @relation(fields: [businessProfileId], references: [id], map: "fk_sale_bus")
+  order           Order?          @relation(fields: [orderId], references: [id], map: "fk_sale_ord")
+
+  @@index([businessProfileId], map: "idx_sale_bus")
+  @@map("sales")
+}
+
+model BusinessExpense {
+  id                Int      @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @db.VarChar(36)
+  businessProfileId Int
+  category          String   @db.VarChar(60)
+  amount            Decimal  @db.Decimal(14, 2)
+  description       String   @db.VarChar(255)
+  expenseDate       DateTime @default(now())
+
+  businessProfile BusinessProfile @relation(fields: [businessProfileId], references: [id], map: "fk_bexp_bus")
+
+  @@index([businessProfileId], map: "idx_bexp_bus")
+  @@map("business_expenses")
+}
+
+// ----------------------------------------------------------------------------
+// 10. TRAINING
+// ----------------------------------------------------------------------------
+
+model TrainingCourse {
+  id            Int       @id @default(autoincrement())
+  publicId      String    @unique @default(uuid()) @db.VarChar(36)
+  code          String    @unique @db.VarChar(40)
+  title         String    @db.VarChar(180)
+  titleTe       String?   @db.VarChar(180)
+  category      String    @db.VarChar(60)
+  durationHours Int       @default(4)
+  description   String    @db.Text
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+
+  sessions    TrainingSession[]
+  enrollments TrainingEnrollment[]
+
+  @@map("training_courses")
+}
+
+model TrainingSession {
+  id         Int      @id @default(autoincrement())
+  publicId   String   @unique @default(uuid()) @db.VarChar(36)
+  courseId   Int
+  batchCode  String   @unique @db.VarChar(60)
+  trainerName String  @db.VarChar(120)
+  venue      String   @db.VarChar(180)
+  sessionDate DateTime
+  status     String   @default("SCHEDULED") @db.VarChar(24)
+
+  course     TrainingCourse       @relation(fields: [courseId], references: [id], map: "fk_tsess_crs")
+  attendance TrainingAttendance[]
+
+  @@index([courseId], map: "idx_tsess_crs")
+  @@map("training_sessions")
+}
+
+model TrainingEnrollment {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  courseId         Int
+  memberId         Int
+  progressPercent  Int      @default(0)
+  status           String   @default("ENROLLED") @db.VarChar(24)
+  enrolledAt       DateTime @default(now())
+
+  course      TrainingCourse       @relation(fields: [courseId], references: [id], map: "fk_tenr_crs")
+  member      Member               @relation(fields: [memberId], references: [id], map: "fk_tenr_mem")
+  assessments TrainingAssessment[]
+  certificate Certificate?
+
+  @@unique([courseId, memberId], map: "uq_tenr_crs_mem")
+  @@map("training_enrollments")
+}
+
+model TrainingAttendance {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  memberId  Int
+  status    String   @db.VarChar(20)
+  markedAt  DateTime @default(now())
+
+  session TrainingSession @relation(fields: [sessionId], references: [id], map: "fk_tatt_sess")
+
+  @@unique([sessionId, memberId], map: "uq_tatt_sess_mem")
+  @@map("training_attendance")
+}
+
+model TrainingAssessment {
+  id           Int      @id @default(autoincrement())
+  enrollmentId Int
+  score        Int
+  maxScore     Int      @default(100)
+  passed       Boolean
+  assessedAt   DateTime @default(now())
+
+  enrollment TrainingEnrollment @relation(fields: [enrollmentId], references: [id], map: "fk_tass_enr")
+
+  @@index([enrollmentId], map: "idx_tass_enr")
+  @@map("training_assessments")
+}
+
+model Certificate {
+  id                Int      @id @default(autoincrement())
+  publicId          String   @unique @default(uuid()) @db.VarChar(36)
+  certificateNumber String   @unique @db.VarChar(60)
+  enrollmentId      Int      @unique
+  memberId          Int
+  issuedAt          DateTime @default(now())
+
+  enrollment TrainingEnrollment @relation(fields: [enrollmentId], references: [id], map: "fk_cert_enr")
+  member     Member             @relation(fields: [memberId], references: [id], map: "fk_cert_mem")
+
+  @@map("certificates")
+}
+
+// ----------------------------------------------------------------------------
+// 11. FIELD OPERATIONS & OFFLINE SYNC
+// ----------------------------------------------------------------------------
+
+model FieldOfficer {
+  id           Int      @id @default(autoincrement())
+  publicId     String   @unique @default(uuid()) @db.VarChar(36)
+  userId       Int      @unique
+  employeeCode String   @unique @db.VarChar(50)
+  cadre        String   @db.VarChar(32) // FIELD_OFFICER | CRP | VILLAGE_COORDINATOR
+  districtId   Int
+  mandalId     Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  user        User               @relation(fields: [userId], references: [id], map: "fk_fo_user")
+  district    District           @relation(fields: [districtId], references: [id], map: "fk_fo_dist")
+  mandal      Mandal?            @relation(fields: [mandalId], references: [id], map: "fk_fo_mandal")
+  assignments FieldAssignment[]
+  visits      FieldVisit[]
+  inspections InspectionRecord[]
+  tasks       FieldTask[]
+  syncEvents  OfflineSyncEvent[]
+
+  @@map("field_officers")
+}
+
+model FieldAssignment {
+  id             Int      @id @default(autoincrement())
+  fieldOfficerId Int
+  villageId      Int?
+  shgId          Int?
+  assignedAt     DateTime @default(now())
+  isActive       Boolean  @default(true)
+
+  fieldOfficer FieldOfficer @relation(fields: [fieldOfficerId], references: [id], map: "fk_fa_fo")
+  village      Village?     @relation(fields: [villageId], references: [id], map: "fk_fa_vill")
+  shg          Shg?         @relation(fields: [shgId], references: [id], map: "fk_fa_shg")
+
+  @@index([fieldOfficerId], map: "idx_fa_fo")
+  @@map("field_assignments")
+}
+
+model FieldVisit {
+  id             Int       @id @default(autoincrement())
+  publicId       String    @unique @default(uuid()) @db.VarChar(36)
+  fieldOfficerId Int
+  shgId          Int
+  visitDate      DateTime
+  purpose        String    @db.VarChar(180)
+  checklist      Json?
+  notes          String?   @db.Text
+  status         String    @default("PLANNED") @db.VarChar(24)
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+
+  fieldOfficer FieldOfficer @relation(fields: [fieldOfficerId], references: [id], map: "fk_fv_fo")
+  shg          Shg          @relation(fields: [shgId], references: [id], map: "fk_fv_shg")
+
+  @@index([fieldOfficerId, visitDate], map: "idx_fv_fo_date")
+  @@map("field_visits")
+}
+
+model InspectionRecord {
+  id             Int      @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @db.VarChar(36)
+  fieldOfficerId Int
+  shgId          Int
+  inspectionDate DateTime @default(now())
+  score          Int
+  findings       String   @db.Text
+  riskLevel      String   @default("LOW") @db.VarChar(16)
+
+  fieldOfficer FieldOfficer @relation(fields: [fieldOfficerId], references: [id], map: "fk_insp_fo")
+  shg          Shg          @relation(fields: [shgId], references: [id], map: "fk_insp_shg")
+
+  @@index([shgId], map: "idx_insp_shg")
+  @@map("inspection_records")
+}
+
+model FieldTask {
+  id             Int       @id @default(autoincrement())
+  publicId       String    @unique @default(uuid()) @db.VarChar(36)
+  fieldOfficerId Int
+  title          String    @db.VarChar(180)
+  dueDate        DateTime
+  priority       String    @default("MEDIUM") @db.VarChar(16)
+  status         String    @default("PENDING") @db.VarChar(24)
+  createdAt      DateTime  @default(now())
+
+  fieldOfficer FieldOfficer @relation(fields: [fieldOfficerId], references: [id], map: "fk_ftask_fo")
+
+  @@index([fieldOfficerId, status], map: "idx_ftask_fo_status")
+  @@map("field_tasks")
+}
+
+model OfflineSyncEvent {
+  id              Int       @id @default(autoincrement())
+  publicId        String    @unique @default(uuid()) @db.VarChar(36)
+  clientEventUuid String    @unique @db.VarChar(36)
+  fieldOfficerId  Int
+  deviceId        String    @db.VarChar(100)
+  eventType       String    @db.VarChar(40)
+  clientCreatedAt DateTime
+  payload         Json
+  syncStatus      String    @default("PENDING_SYNC") @db.VarChar(32) // PENDING_SYNC | SYNCED | CONFLICT | REJECTED
+  syncedAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  fieldOfficer FieldOfficer  @relation(fields: [fieldOfficerId], references: [id], map: "fk_osync_fo")
+  conflict     SyncConflict?
+
+  @@index([fieldOfficerId, syncStatus], map: "idx_osync_fo_status")
+  @@map("offline_sync_events")
+}
+
+model SyncConflict {
+  id                 Int       @id @default(autoincrement())
+  publicId           String    @unique @default(uuid()) @db.VarChar(36)
+  offlineSyncEventId Int       @unique
+  conflictReason     String    @db.VarChar(255)
+  serverSnapshot     Json?
+  resolutionStatus   String    @default("OPEN") @db.VarChar(24) // OPEN | ACCEPTED_CLIENT | KEPT_SERVER | DISMISSED
+  resolvedByUserId   Int?
+  resolvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  offlineSyncEvent OfflineSyncEvent @relation(fields: [offlineSyncEventId], references: [id], map: "fk_sconf_ev")
+
+  @@map("sync_conflicts")
+}
+
+// ----------------------------------------------------------------------------
+// 12. GRIEVANCES & NOTIFICATIONS
+// ----------------------------------------------------------------------------
+
+model Grievance {
+  id               Int       @id @default(autoincrement())
+  publicId         String    @unique @default(uuid()) @db.VarChar(36)
+  ticketNumber     String    @unique @db.VarChar(50)
+  shgId            Int?
+  memberId         Int?
+  category         String    @db.VarChar(40)
+  priority         String    @default("MEDIUM") @db.VarChar(16)
+  subject          String    @db.VarChar(180)
+  description      String    @db.Text
+  supportingDocRef String?   @db.VarChar(255)
+  status           String    @default("OPEN") @db.VarChar(24) // OPEN | ASSIGNED | IN_PROGRESS | ESCALATED | RESOLVED | CLOSED
+  submittedByUserId Int
+  resolvedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  shg           Shg?                     @relation(fields: [shgId], references: [id], map: "fk_grv_shg")
+  member        Member?                  @relation(fields: [memberId], references: [id], map: "fk_grv_mem")
+  assignments   GrievanceAssignment[]
+  statusHistory GrievanceStatusHistory[]
+
+  @@index([status, priority], map: "idx_grv_status_prio")
+  @@map("grievances")
+}
+
+model GrievanceAssignment {
+  id               Int      @id @default(autoincrement())
+  grievanceId      Int
+  assignedToUserId Int
+  assignedByUserId Int
+  assignedAt       DateTime @default(now())
+
+  grievance  Grievance @relation(fields: [grievanceId], references: [id], map: "fk_gass_grv")
+  assignedTo User      @relation(fields: [assignedToUserId], references: [id], map: "fk_gass_user")
+
+  @@index([grievanceId], map: "idx_gass_grv")
+  @@map("grievance_assignments")
+}
+
+model GrievanceStatusHistory {
+  id              Int      @id @default(autoincrement())
+  grievanceId     Int
+  fromStatus      String?  @db.VarChar(24)
+  toStatus        String   @db.VarChar(24)
+  changedByUserId Int
+  remarks         String?  @db.Text
+  changedAt       DateTime @default(now())
+
+  grievance Grievance @relation(fields: [grievanceId], references: [id], map: "fk_ghist_grv")
+
+  @@index([grievanceId], map: "idx_ghist_grv")
+  @@map("grievance_status_history")
+}
+
+model Notification {
+  id          Int       @id @default(autoincrement())
+  publicId    String    @unique @default(uuid()) @db.VarChar(36)
+  userId      Int
+  category    String    @db.VarChar(32) // EMI_REMINDER | SAVINGS_REMINDER | MEETING | SCHEME | TRAINING | GRIEVANCE
+  title       String    @db.VarChar(180)
+  titleTe     String?   @db.VarChar(180)
+  message     String    @db.Text
+  messageTe   String?   @db.Text
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  user         User                      @relation(fields: [userId], references: [id], map: "fk_notif_user")
+  deliveryLogs NotificationDeliveryLog[]
+
+  @@index([userId, isRead], map: "idx_notif_user_read")
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  channel   String  @db.VarChar(24) // IN_APP | SMS_ADAPTER | WHATSAPP_ADAPTER | EMAIL_ADAPTER
+  enabled   Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], map: "fk_npref_user")
+
+  @@unique([userId, channel], map: "uq_npref_user_ch")
+  @@map("notification_preferences")
+}
+
+model NotificationDeliveryLog {
+  id             Int      @id @default(autoincrement())
+  notificationId Int
+  channel        String   @db.VarChar(24)
+  providerName   String   @db.VarChar(60)
+  deliveryStatus String   @db.VarChar(24) // DELIVERED_IN_APP | MOCK_QUEUED | SKIPPED
+  details        String?  @db.VarChar(255)
+  attemptedAt    DateTime @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], map: "fk_ndel_notif")
+
+  @@index([notificationId], map: "idx_ndel_notif")
+  @@map("notification_delivery_logs")
+}
+
+// ----------------------------------------------------------------------------
+// 13. GOVERNANCE, APPROVALS, AUDIT & INTEGRATIONS
+// ----------------------------------------------------------------------------
+
+model ApprovalWorkflow {
+  id                   Int     @id @default(autoincrement())
+  code                 String  @unique @db.VarChar(50)
+  name                 String  @db.VarChar(120)
+  entityType           String  @db.VarChar(40)
+  requireMakerChecker  Boolean @default(true)
+  minApprovals         Int     @default(1)
+  isActive             Boolean @default(true)
+
+  requests ApprovalRequest[]
+
+  @@map("approval_workflows")
+}
+
+model ApprovalRequest {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  workflowId       Int
+  entityType       String   @db.VarChar(40)
+  entityId         Int
+  makerUserId      Int
+  payloadSnapshot  Json?
+  status           String   @default("PENDING") @db.VarChar(24) // PENDING | APPROVED | REJECTED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workflow ApprovalWorkflow @relation(fields: [workflowId], references: [id], map: "fk_areq_wf")
+  maker    User             @relation("ApprovalMaker", fields: [makerUserId], references: [id], map: "fk_areq_maker")
+  actions  ApprovalAction[]
+
+  @@index([entityType, entityId, status], map: "idx_areq_entity")
+  @@map("approval_requests")
+}
+
+model ApprovalAction {
+  id                Int      @id @default(autoincrement())
+  approvalRequestId Int
+  checkerUserId     Int
+  action            String   @db.VarChar(24) // APPROVE | REJECT
+  reason            String?  @db.Text
+  actedAt           DateTime @default(now())
+
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], map: "fk_aact_req")
+  checker         User            @relation(fields: [checkerUserId], references: [id], map: "fk_aact_user")
+
+  @@index([approvalRequestId], map: "idx_aact_req")
+  @@map("approval_actions")
+}
+
+model AuditLog {
+  id             Int      @id @default(autoincrement())
+  publicId       String   @unique @default(uuid()) @db.VarChar(36)
+  actorUserId    Int?
+  actorUsername  String   @db.VarChar(80)
+  action         String   @db.VarChar(80)
+  entityType     String   @db.VarChar(60)
+  entityId       String   @db.VarChar(80)
+  previousValues Json?
+  newValues      Json?
+  reason         String?  @db.VarChar(300)
+  requestId      String   @db.VarChar(64)
+  ipAddress      String?  @db.VarChar(64)
+  userAgent      String?  @db.VarChar(255)
+  createdAt      DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], map: "fk_audit_user")
+
+  @@index([entityType, entityId], map: "idx_audit_entity")
+  @@index([createdAt], map: "idx_audit_created")
+  @@map("audit_logs")
+}
+
+model IntegrationConfig {
+  id             Int       @id @default(autoincrement())
+  publicId       String    @unique @default(uuid()) @db.VarChar(36)
+  providerCode   String    @unique @db.VarChar(40) // SERP | MEPMA | LOKOS | STREE_NIDHI | BANK_NEFT | UPI_GATEWAY | SMS_GW | WHATSAPP_GW
+  providerName   String    @db.VarChar(120)
+  adapterMode    String    @default("MOCK_SANDBOX") @db.VarChar(24) // MOCK_SANDBOX | CONFIGURED_DISABLED | AUTHORIZED_LIVE
+  isEnabled      Boolean   @default(false)
+  endpointBaseUrl String?  @db.VarChar(255)
+  connectionStatus String  @default("SANDBOX_READY") @db.VarChar(32)
+  lastSyncAt     DateTime?
+  notes          String?   @db.Text
+  updatedAt      DateTime  @updatedAt
+
+  jobs IntegrationSyncJob[]
+
+  @@map("integration_configs")
+}
+
+model IntegrationSyncJob {
+  id                  Int       @id @default(autoincrement())
+  publicId            String    @unique @default(uuid()) @db.VarChar(36)
+  integrationConfigId Int
+  jobCode             String    @unique @db.VarChar(60)
+  direction           String    @default("PULL") @db.VarChar(16)
+  recordsProcessed    Int       @default(0)
+  recordsFailed       Int       @default(0)
+  status              String    @default("COMPLETED") @db.VarChar(24)
+  errorSummary        String?   @db.Text
+  startedAt           DateTime  @default(now())
+  completedAt         DateTime?
+
+  config IntegrationConfig    @relation(fields: [integrationConfigId], references: [id], map: "fk_ijob_cfg")
+  logs   IntegrationSyncLog[]
+
+  @@index([integrationConfigId], map: "idx_ijob_cfg")
+  @@map("integration_sync_jobs")
+}
+
+model IntegrationSyncLog {
+  id        Int      @id @default(autoincrement())
+  jobId     Int
+  level     String   @db.VarChar(16)
+  message   String   @db.Text
+  externalRef String? @db.VarChar(100)
+  loggedAt  DateTime @default(now())
+
+  job IntegrationSyncJob @relation(fields: [jobId], references: [id], map: "fk_ilog_job")
+
+  @@index([jobId], map: "idx_ilog_job")
+  @@map("integration_sync_logs")
+}
+
+model SystemSetting {
+  id           Int      @id @default(autoincrement())
+  settingKey   String   @unique @db.VarChar(80)
+  settingValue String   @db.Text
+  category     String   @db.VarChar(40)
+  isPublic     Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model FileMetadata {
+  id               Int      @id @default(autoincrement())
+  publicId         String   @unique @default(uuid()) @db.VarChar(36)
+  originalName     String   @db.VarChar(191)
+  storedName       String   @unique @db.VarChar(191)
+  mimeType         String   @db.VarChar(100)
+  sizeBytes        Int
+  sha256Checksum   String   @db.VarChar(64)
+  accessScope      String   @default("PRIVATE_AUTH") @db.VarChar(24)
+  uploadedByUserId Int
+  createdAt        DateTime @default(now())
+
+  memberDocuments MemberDocument[]
+
+  @@map("file_metadata")
+}

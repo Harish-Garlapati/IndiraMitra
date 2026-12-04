@@ -1,0 +1,9 @@
+# SakhiSetu — Known Limitations & Scope Notes
+
+1. **Independent Prototype Disclaimer:** SakhiSetu is an independent implementation prototype and is not officially approved by the Government of Telangana or integrated with live LokOS, SERP, MEPMA, or Stree Nidhi systems.
+2. **Mock / Sandbox Integration Adapters:** All 8 external integration connectors (`SERP`, `MEPMA`, `LOKOS`, `STREE_NIDHI`, `BANK_NEFT`, `UPI_GATEWAY`, `SMS_GW`, `WHATSAPP_GW`) run strictly in `MOCK_SANDBOX` mode with `isEnabled: false`. No real external government APIs, live bank transfers, UPI settlements, or SMS/WhatsApp messages are executed.
+3. **Synthetic Demo Data:** All districts, mandals, villages, SHGs, members, masked phones, and masked bank accounts are synthetic demo fixtures. Real Aadhaar numbers and real beneficiary data are excluded by design.
+4. **Docker & Container Runtime:** `Dockerfile`s and `docker-compose.yml` are provided for staging/production containerization, but Docker Desktop is not installed on the local build machine so container builds were not executed locally (runtime execution was verified directly on Node.js `v22.12.0` + XAMPP `10.4.32-MariaDB`).
+5. **Next.js Version Advisory:** `npm install` flagged `next@14.2.25` with a deprecation/security advisory (`security-update-2025-12-11`). Upgrading `next` / `eslint-config-next` to the latest patched `14.2.x` or `15.x` release is recommended before staging/production deployment.
+6. **File Uploads Storage:** File metadata tracking (`file_metadata`) and document reference recording are implemented, while production object storage (S3/MinIO with signed private URLs and malware scanning) is deferred to staging/production infrastructure setup.
+7. **Production Database Note:** XAMPP MariaDB is strictly for local development. Production deployments should use managed Multi-AZ MySQL 8.x or PostgreSQL 15+ with TLS, least-privilege DB users, and automated PITR backups.

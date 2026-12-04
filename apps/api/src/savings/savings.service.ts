@@ -1,0 +1,438 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { financialAdjustmentSchema, savingsCollectionSchema } from '@sakhisetu/validation';
+import { decimalStringToPaise, paiseToDecimalString } from '@sakhisetu/shared-types';
+import { PrismaService } from '../database/prisma.service';
+import { CryptoService } from '../common/services/crypto.service';
+import { AuditService } from '../common/services/audit.service';
+import { IdempotencyService } from '../common/services/idempotency.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
+
+@Injectable()
+export class SavingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+    private readonly audit: AuditService,
+    private readonly idempotency: IdempotencyService,
+    private readonly geoScope: GeographyScopeService,
+  ) {}
+
+  async listAccounts(user: AuthenticatedContext, shgId?: number) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    return this.prisma.savingsAccount.findMany({
+      where: {
+        shg: scopeWhere,
+        ...(shgId ? { shgId } : {}),
+      },
+      include: {
+        shg: { select: { id: true, groupCode: true, name: true } },
+        member: { select: { id: true, systemMemberCode: true, fullName: true } },
+      },
+      orderBy: [{ shgId: 'asc' }, { accountScope: 'desc' }, { id: 'asc' }],
+    });
+  }
+
+  async getShgLedger(user: AuthenticatedContext, shgId: number) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const shg = await this.prisma.shg.findFirst({
+      where: { AND: [scopeWhere, { id: shgId }] },
+      include: {
+        savingsAccounts: {
+          include: { member: { select: { id: true, fullName: true, systemMemberCode: true } } },
+        },
+        savingsSchedules: { orderBy: { periodMonth: 'desc' } },
+      },
+    });
+    if (!shg) {
+      throw new NotFoundException('SHG savings ledger not accessible in your scope');
+    }
+
+    const transactions = await this.prisma.savingsTransaction.findMany({
+      where: { shgId },
+      include: {
+        member: { select: { id: true, fullName: true, systemMemberCode: true } },
+        receipt: true,
+        adjustments: true,
+      },
+      orderBy: [{ transactionDate: 'desc' }, { id: 'desc' }],
+      take: 200,
+    });
+
+    return {
+      shg: {
+        id: shg.id,
+        groupCode: shg.groupCode,
+        name: shg.name,
+        monthlySavingsTarget: shg.monthlySavingsTarget,
+      },
+      corpusAccount: shg.savingsAccounts.find((a) => a.accountScope === 'SHG_CORPUS') || null,
+      memberAccounts: shg.savingsAccounts.filter((a) => a.accountScope === 'MEMBER'),
+      schedules: shg.savingsSchedules,
+      transactions,
+    };
+  }
+
+  async getMemberPassbook(user: AuthenticatedContext, memberId: number) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const account = await this.prisma.savingsAccount.findFirst({
+      where: {
+        memberId,
+        accountScope: 'MEMBER',
+        shg: scopeWhere,
+      },
+      include: {
+        member: { select: { id: true, publicId: true, fullName: true, fullNameTe: true, systemMemberCode: true } },
+        shg: { select: { id: true, groupCode: true, name: true, monthlySavingsTarget: true } },
+      },
+    });
+    if (!account) {
+      throw new NotFoundException('Member savings passbook not found in your scope');
+    }
+
+    const transactions = await this.prisma.savingsTransaction.findMany({
+      where: { savingsAccountId: account.id },
+      include: { receipt: true, adjustments: true },
+      orderBy: [{ transactionDate: 'desc' }, { id: 'desc' }],
+    });
+
+    return { account, transactions };
+  }
+
+  async recordCollection(
+    user: AuthenticatedContext,
+    dto: z.infer<typeof savingsCollectionSchema>,
+    requestId?: string,
+  ) {
+    const amountPaise = decimalStringToPaise(dto.amount);
+    if (amountPaise <= 0n) {
+      throw new BadRequestException('Savings collection amount must be greater than zero');
+    }
+
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const membership = await this.prisma.shgMembership.findFirst({
+      where: {
+        shgId: dto.shgId,
+        memberId: dto.memberId,
+        status: 'ACTIVE',
+        shg: scopeWhere,
+      },
+    });
+    if (!membership) {
+      throw new ForbiddenException('Member does not belong to an active SHG in your scope');
+    }
+
+    const { data, replayed } = await this.idempotency.checkOrExecute(
+      dto.idempotencyKey,
+      'POST /api/v1/savings/collections',
+      dto,
+      async () => {
+        const duplicateRef = await this.prisma.savingsTransaction.findUnique({
+          where: { transactionReference: dto.transactionReference },
+        });
+        if (duplicateRef) {
+          throw new ConflictException(
+            `Duplicate transaction reference "${dto.transactionReference}" already exists`,
+          );
+        }
+
+        return this.prisma.$transaction(async (tx) => {
+          const memberAcc = await tx.savingsAccount.findFirst({
+            where: { shgId: dto.shgId, memberId: dto.memberId, accountScope: 'MEMBER' },
+          });
+          const corpusAcc = await tx.savingsAccount.findFirst({
+            where: { shgId: dto.shgId, accountScope: 'SHG_CORPUS' },
+          });
+          if (!memberAcc || !corpusAcc) {
+            throw new NotFoundException('Member or SHG corpus savings account missing');
+          }
+
+          const newMemberBal = decimalStringToPaise(memberAcc.currentBalance.toString()) + amountPaise;
+          const newMemberDeposited =
+            decimalStringToPaise(memberAcc.totalDeposited.toString()) + amountPaise;
+          const newCorpusBal = decimalStringToPaise(corpusAcc.currentBalance.toString()) + amountPaise;
+          const newCorpusDeposited =
+            decimalStringToPaise(corpusAcc.totalDeposited.toString()) + amountPaise;
+
+          // Optimistic concurrency lock on Member & Corpus accounts
+          const memUpdate = await tx.savingsAccount.updateMany({
+            where: { id: memberAcc.id, version: memberAcc.version },
+            data: {
+              currentBalance: paiseToDecimalString(newMemberBal),
+              totalDeposited: paiseToDecimalString(newMemberDeposited),
+              version: { increment: 1 },
+            },
+          });
+          if (memUpdate.count === 0) {
+            throw new ConflictException('Concurrent modification detected on member savings account');
+          }
+
+          const corpUpdate = await tx.savingsAccount.updateMany({
+            where: { id: corpusAcc.id, version: corpusAcc.version },
+            data: {
+              currentBalance: paiseToDecimalString(newCorpusBal),
+              totalDeposited: paiseToDecimalString(newCorpusDeposited),
+              version: { increment: 1 },
+            },
+          });
+          if (corpUpdate.count === 0) {
+            throw new ConflictException('Concurrent modification detected on SHG corpus account');
+          }
+
+          const txNum = `SAVTX-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+          const auditRef = `AUD-SAV-${Date.now()}`;
+          const verificationStatus = dto.paymentMethod === 'CASH' ? 'VERIFIED' : 'PENDING';
+
+          const savTx = await tx.savingsTransaction.create({
+            data: {
+              transactionNumber: txNum,
+              savingsAccountId: memberAcc.id,
+              shgId: dto.shgId,
+              memberId: dto.memberId,
+              transactionType: 'DEPOSIT',
+              amount: paiseToDecimalString(amountPaise),
+              balanceAfter: paiseToDecimalString(newMemberBal),
+              paymentMethod: dto.paymentMethod,
+              transactionReference: dto.transactionReference,
+              transactionDate: new Date(dto.collectionDate),
+              recordedByUserId: user.userId,
+              verificationStatus,
+              verifiedByUserId: verificationStatus === 'VERIFIED' ? user.userId : null,
+              verifiedAt: verificationStatus === 'VERIFIED' ? new Date() : null,
+              auditReference: auditRef,
+              remarks: dto.remarks || 'Savings collection',
+            },
+          });
+
+          const receiptNumber = `RCPT-SAV-${Date.now().toString().slice(-8)}-${savTx.id}`;
+          const receipt = await tx.receipt.create({
+            data: {
+              receiptNumber,
+              verificationCode: this.crypto.generateReceiptVerificationCode(`${txNum}:${receiptNumber}`),
+              receiptType: 'SAVINGS',
+              savingsTransactionId: savTx.id,
+              amount: paiseToDecimalString(amountPaise),
+              issuedByUserId: user.userId,
+            },
+          });
+
+          // Update monthly savings schedule if matching YYYY-MM exists
+          const periodMonth = dto.collectionDate.slice(0, 7);
+          const schedule = await tx.savingsSchedule.findUnique({
+            where: { shgId_periodMonth: { shgId: dto.shgId, periodMonth } },
+          });
+          if (schedule) {
+            const newColl = decimalStringToPaise(schedule.collectedTotal.toString()) + amountPaise;
+            const exp = decimalStringToPaise(schedule.expectedTotal.toString());
+            await tx.savingsSchedule.update({
+              where: { id: schedule.id },
+              data: {
+                collectedTotal: paiseToDecimalString(newColl),
+                status: newColl >= exp ? 'COMPLETED' : 'PARTIAL',
+              },
+            });
+          }
+
+          // Double-entry Journal Posting
+          const cashOrBank = await tx.financialAccount.findUnique({
+            where: { code: dto.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK' },
+          });
+          const savLiab = await tx.financialAccount.findUnique({ where: { code: '2001-SAVINGS' } });
+          if (cashOrBank && savLiab) {
+            const je = await tx.journalEntry.create({
+              data: {
+                entryNumber: `JE-SAV-${savTx.id}-${Date.now()}`,
+                referenceType: 'SAVINGS_TRANSACTION',
+                referenceId: savTx.id,
+                entryDate: new Date(dto.collectionDate),
+                narration: `Savings deposit ${txNum} (${dto.paymentMethod})`,
+                postedByUserId: user.userId,
+              },
+            });
+            await tx.journalEntryLine.createMany({
+              data: [
+                {
+                  journalEntryId: je.id,
+                  financialAccountId: cashOrBank.id,
+                  debit: paiseToDecimalString(amountPaise),
+                  credit: '0.00',
+                },
+                {
+                  journalEntryId: je.id,
+                  financialAccountId: savLiab.id,
+                  debit: '0.00',
+                  credit: paiseToDecimalString(amountPaise),
+                },
+              ],
+            });
+          }
+
+          await this.audit.log(
+            {
+              actorUserId: user.userId,
+              actorUsername: user.username,
+              action: 'SAVINGS_COLLECTION_POSTED',
+              entityType: 'SAVINGS_TRANSACTION',
+              entityId: savTx.id,
+              newValues: {
+                transactionNumber: txNum,
+                amount: paiseToDecimalString(amountPaise),
+                memberBalanceAfter: paiseToDecimalString(newMemberBal),
+                shgCorpusAfter: paiseToDecimalString(newCorpusBal),
+              },
+              requestId,
+            },
+            tx,
+          );
+
+          return {
+            transaction: savTx,
+            receipt,
+            memberBalanceAfter: paiseToDecimalString(newMemberBal),
+            shgCorpusBalanceAfter: paiseToDecimalString(newCorpusBal),
+          };
+        });
+      },
+    );
+    return { ...data, idempotentReplay: replayed };
+  }
+
+  async createAdjustment(
+    user: AuthenticatedContext,
+    dto: z.infer<typeof financialAdjustmentSchema>,
+    requestId?: string,
+  ) {
+    const amountPaise = decimalStringToPaise(dto.amount);
+
+    const { data, replayed } = await this.idempotency.checkOrExecute(
+      dto.idempotencyKey,
+      'POST /api/v1/savings/adjustments',
+      dto,
+      async () => {
+        return this.prisma.$transaction(async (tx) => {
+          const origTx = await tx.savingsTransaction.findUnique({
+            where: { id: dto.originalTransactionId },
+          });
+          if (!origTx) {
+            throw new NotFoundException('Original savings transaction not found');
+          }
+          if (dto.adjustmentType === 'REVERSAL' && origTx.isReversed) {
+            throw new ConflictException('Transaction has already been reversed');
+          }
+          if (
+            dto.adjustmentType === 'REVERSAL' &&
+            amountPaise !== decimalStringToPaise(origTx.amount.toString())
+          ) {
+            throw new BadRequestException('Full reversal amount must match original transaction amount');
+          }
+
+          const memberAcc = await tx.savingsAccount.findUniqueOrThrow({
+            where: { id: origTx.savingsAccountId },
+          });
+          const corpusAcc = await tx.savingsAccount.findFirstOrThrow({
+            where: { shgId: origTx.shgId, accountScope: 'SHG_CORPUS' },
+          });
+
+          const isDebit = dto.adjustmentType === 'REVERSAL' || dto.adjustmentType === 'CORRECTION_DEBIT';
+          const memBal = decimalStringToPaise(memberAcc.currentBalance.toString());
+          const corpBal = decimalStringToPaise(corpusAcc.currentBalance.toString());
+
+          const nextMemBal = isDebit ? memBal - amountPaise : memBal + amountPaise;
+          const nextCorpBal = isDebit ? corpBal - amountPaise : corpBal + amountPaise;
+
+          if (nextMemBal < 0n || nextCorpBal < 0n) {
+            throw new BadRequestException('Insufficient balance to post reversal or debit adjustment');
+          }
+
+          const memUp = await tx.savingsAccount.updateMany({
+            where: { id: memberAcc.id, version: memberAcc.version },
+            data: {
+              currentBalance: paiseToDecimalString(nextMemBal),
+              version: { increment: 1 },
+            },
+          });
+          if (memUp.count === 0) throw new ConflictException('Concurrent lock failure on member account');
+
+          const corpUp = await tx.savingsAccount.updateMany({
+            where: { id: corpusAcc.id, version: corpusAcc.version },
+            data: {
+              currentBalance: paiseToDecimalString(nextCorpBal),
+              version: { increment: 1 },
+            },
+          });
+          if (corpUp.count === 0) throw new ConflictException('Concurrent lock failure on corpus account');
+
+          if (dto.adjustmentType === 'REVERSAL') {
+            await tx.savingsTransaction.update({
+              where: { id: origTx.id },
+              data: { isReversed: true },
+            });
+          }
+
+          const adjTxNum = `ADJTX-${Date.now()}-${origTx.id}`;
+          const adjTx = await tx.savingsTransaction.create({
+            data: {
+              transactionNumber: adjTxNum,
+              savingsAccountId: memberAcc.id,
+              shgId: origTx.shgId,
+              memberId: origTx.memberId,
+              transactionType: dto.adjustmentType,
+              amount: isDebit ? `-${paiseToDecimalString(amountPaise)}` : paiseToDecimalString(amountPaise),
+              balanceAfter: paiseToDecimalString(nextMemBal),
+              paymentMethod: 'ADJUSTMENT',
+              transactionReference: `ADJ-REF-${origTx.id}-${Date.now()}`,
+              transactionDate: new Date(),
+              recordedByUserId: user.userId,
+              verificationStatus: 'VERIFIED',
+              verifiedByUserId: user.userId,
+              verifiedAt: new Date(),
+              auditReference: `AUD-ADJ-${origTx.id}`,
+              remarks: `${dto.adjustmentType}: ${dto.reason}`,
+            },
+          });
+
+          const adjustment = await tx.financialAdjustment.create({
+            data: {
+              adjustmentNumber: `ADJ-${Date.now()}`,
+              originalTransactionId: origTx.id,
+              adjustmentType: dto.adjustmentType,
+              amount: paiseToDecimalString(amountPaise),
+              reason: dto.reason,
+              createdByUserId: user.userId,
+              status: 'POSTED',
+            },
+          });
+
+          await this.audit.log(
+            {
+              actorUserId: user.userId,
+              actorUsername: user.username,
+              action: `SAVINGS_${dto.adjustmentType}`,
+              entityType: 'FINANCIAL_ADJUSTMENT',
+              entityId: adjustment.id,
+              previousValues: { originalTransactionId: origTx.id, memberBalance: memberAcc.currentBalance },
+              newValues: { adjustmentTxId: adjTx.id, memberBalanceAfter: paiseToDecimalString(nextMemBal) },
+              reason: dto.reason,
+              requestId,
+            },
+            tx,
+          );
+
+          return {
+            adjustment,
+            ledgerEntry: adjTx,
+            memberBalanceAfter: paiseToDecimalString(nextMemBal),
+            shgCorpusBalanceAfter: paiseToDecimalString(nextCorpBal),
+          };
+        });
+      },
+    );
+    return { ...data, idempotentReplay: replayed };
+  }
+}
