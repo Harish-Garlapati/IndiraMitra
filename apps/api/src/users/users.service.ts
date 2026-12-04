@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
 import { CryptoService } from '../common/services/crypto.service';
+import { AuthenticatedContext } from '../common/services/geography-scope.service';
 
 export const createUserSchema = z.object({
   username: z.string().trim().min(3).max(80),
@@ -61,7 +62,10 @@ export class UsersService {
     });
   }
 
-  async createUser(body: CreateUserDto) {
+  async createUser(actor: AuthenticatedContext, body: CreateUserDto) {
+    if (!actor.roles.includes('SUPER_ADMIN') && body.roleCode === 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only SUPER_ADMIN may provision SUPER_ADMIN accounts');
+    }
     const hash = await this.crypto.hashPassword(body.password);
     const role = await this.prisma.role.findUniqueOrThrow({ where: { code: body.roleCode } });
 

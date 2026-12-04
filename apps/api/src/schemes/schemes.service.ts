@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
@@ -50,10 +51,22 @@ export class SchemesService {
   }
 
   async apply(user: AuthenticatedContext, body: ApplySchemeDto, requestId?: string) {
+    if (this.geoScope.isMemberPortalUserOnly(user) && body.memberId !== user.memberId) {
+      throw new ForbiddenException('Members can only submit scheme applications for themselves');
+    }
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const membership = await this.prisma.shgMembership.findFirst({
+      where: { shgId: body.shgId, memberId: body.memberId, status: 'ACTIVE', shg: scopeWhere },
+      select: { id: true },
+    });
+    if (!membership) {
+      throw new ForbiddenException('Target SHG member is outside your authorized geographic scope');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const app = await tx.schemeApplication.create({
         data: {
-          applicationNumber: `SAPP-${Date.now().toString().slice(-8)}`,
+          applicationNumber: `SAPP-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
           schemeId: body.schemeId,
           shgId: body.shgId,
           memberId: body.memberId,
@@ -86,6 +99,15 @@ export class SchemesService {
   }
 
   async updateStatus(user: AuthenticatedContext, id: number, body: SchemeStatusUpdateDto) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const scopedApp = await this.prisma.schemeApplication.findFirst({
+      where: { id, shg: scopeWhere },
+      select: { id: true },
+    });
+    if (!scopedApp) {
+      throw new NotFoundException('Scheme application not found within your scope');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.schemeApplication.findUniqueOrThrow({ where: { id } });
       const updated = await tx.schemeApplication.update({

@@ -29,8 +29,8 @@ export class GrievancesController {
 
   @RequirePermissions('grievance:read')
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.grievancesService.findOne(id);
+  async findOne(@CurrentUser() user: AuthenticatedContext, @Param('id', ParseIntPipe) id: number) {
+    return this.grievancesService.findOne(user, id);
   }
 
   @RequirePermissions('grievance:create')

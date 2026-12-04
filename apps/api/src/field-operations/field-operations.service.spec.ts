@@ -1,8 +1,9 @@
+import { ForbiddenException } from '@nestjs/common';
 import { FieldOperationsService } from './field-operations.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
 import { SavingsService } from '../savings/savings.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
 
 describe('FieldOperationsService', () => {
   const foUser: AuthenticatedContext = {
@@ -16,9 +17,36 @@ describe('FieldOperationsService', () => {
     scopes: [{ scopeLevel: 'MANDAL', mandalId: 1 }],
   };
 
+  it('denies visit logging or sync when user lacks an explicit fieldOfficerId (never falls back to arbitrary officer)', async () => {
+    const noFoUser: AuthenticatedContext = { ...foUser, fieldOfficerId: null };
+    const service = new FieldOperationsService(
+      {} as PrismaService,
+      {} as AuditService,
+      {} as SavingsService,
+      new GeographyScopeService(),
+    );
+
+    await expect(
+      service.logVisit(noFoUser, { shgId: 1, visitDate: '2026-12-04', purpose: 'Test visit', status: 'COMPLETED' }),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.syncOfflineEvents(noFoUser, {
+        events: [
+          {
+            clientEventUuid: '11111111-1111-4111-8111-111111111111',
+            deviceId: 'DEV-1',
+            eventType: 'FIELD_VISIT',
+            clientCreatedAt: '2026-12-03T10:00:00.000Z',
+            payload: { shgId: 1, purpose: 'Visit' },
+          },
+        ],
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('ignores duplicate clientEventUuid and flags conflicting transaction references', async () => {
     const prisma = {
-      fieldOfficer: { findFirst: jest.fn().mockResolvedValue({ id: 1 }) },
+      fieldOfficer: { findUnique: jest.fn().mockResolvedValue({ id: 1 }) },
       offlineSyncEvent: {
         findUnique: jest
           .fn()
@@ -38,7 +66,7 @@ describe('FieldOperationsService', () => {
     const audit = { log: jest.fn() } as unknown as AuditService;
     const savings = { recordCollection: jest.fn() } as unknown as SavingsService;
 
-    const service = new FieldOperationsService(prisma, audit, savings);
+    const service = new FieldOperationsService(prisma, audit, savings, new GeographyScopeService());
 
     const res = await service.syncOfflineEvents(
       foUser,

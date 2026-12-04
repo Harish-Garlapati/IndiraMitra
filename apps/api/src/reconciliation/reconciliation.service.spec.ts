@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { ReconciliationService } from './reconciliation.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
 
 describe('ReconciliationService', () => {
   const financeUser: AuthenticatedContext = {
@@ -62,15 +62,13 @@ describe('ReconciliationService', () => {
     } as unknown as PrismaService;
 
     const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
-    const service = new ReconciliationService(prisma, audit);
+    const service = new ReconciliationService(prisma, audit, new GeographyScopeService());
 
     const run = await service.runReconciliation(financeUser, '2026-12-01', '2026-12-05', 'REQ-1');
 
     expect(run.expectedTotal).toBe('1500.75');
     expect(run.recordedTotal).toBe('1500.75');
-    // confirmed: 1000.50 (confirmed payment) + 200.00 (orphan provider event) = 1200.50
     expect(run.confirmedTotal).toBe('1200.50');
-    // variance = expected (1500.75) - confirmed (1200.50) = 300.25
     expect(run.varianceAmount).toBe('300.25');
     expect(run.matchedCount).toBe(1);
     expect(run.exceptionCount).toBe(2);
@@ -89,11 +87,11 @@ describe('ReconciliationService', () => {
   it('throws NotFoundException when resolving a non-existent exception', async () => {
     const prisma = {
       reconciliationException: {
-        findUnique: jest.fn().mockResolvedValue(null),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
     } as unknown as PrismaService;
     const audit = { log: jest.fn() } as unknown as AuditService;
-    const service = new ReconciliationService(prisma, audit);
+    const service = new ReconciliationService(prisma, audit, new GeographyScopeService());
 
     await expect(service.resolveException(financeUser, 999, 'RESOLVED', 'Fixed manually')).rejects.toThrow(
       NotFoundException,

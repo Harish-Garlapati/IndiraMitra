@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { createMemberSchema } from '@sakhisetu/validation';
 import { maskBankAccount } from '@sakhisetu/shared-types';
@@ -37,6 +38,9 @@ export class MembersService {
 
     const where: Prisma.MemberWhereInput = {
       deletedAt: null,
+      ...(this.geoScope.isOrdinaryMemberOnly(user)
+        ? { id: user.memberId ?? -1 }
+        : {}),
       memberships: {
         some: {
           status: 'ACTIVE',
@@ -174,9 +178,13 @@ export class MembersService {
       throw new NotFoundException('Member not found within your authorized scope');
     }
 
-    // Privacy safeguard: prevent other ordinary SHG members from inspecting private bank/guardian/DOB of peers
+    if (this.geoScope.isOrdinaryMemberOnly(user) && user.memberId !== member.id) {
+      throw new NotFoundException('Member not found within your authorized scope');
+    }
+
+    // Privacy safeguard: prevent SHG office bearers / members from inspecting private bank/guardian/DOB of peers
     const isPeerMemberOnly =
-      user.roles.every((r) => ['SHG_MEMBER'].includes(r)) && user.memberId !== member.id;
+      this.geoScope.isMemberPortalUserOnly(user) && user.memberId !== member.id;
     if (isPeerMemberOnly) {
       return {
         id: member.id,
@@ -208,8 +216,7 @@ export class MembersService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const count = await tx.member.count();
-      const sysCode = `MEM-TS-${String(count + 1).padStart(5, '0')}`;
+      const sysCode = `MEM-TS-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
       const phoneMasked = `XXXXXX${dto.phone.slice(-4)}`;
 
       const member = await tx.member.create({
@@ -250,7 +257,7 @@ export class MembersService {
             designation: dto.designation,
             startDate: new Date(),
             isCurrent: true,
-            resolutionRef: `RES-APPT-${shg.groupCode}-${Date.now()}`,
+            resolutionRef: `RES-APPT-${shg.groupCode}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           },
         });
       }

@@ -21,8 +21,8 @@ export class ReconciliationController {
   @RequirePermissions('payment:reconcile')
   @Get('runs')
   @ApiOperation({ summary: 'List payment reconciliation runs' })
-  async listRuns() {
-    return this.reconciliationService.listReconciliationRuns();
+  async listRuns(@CurrentUser() user: AuthenticatedContext) {
+    return this.reconciliationService.listReconciliationRuns(user);
   }
 
   @RequirePermissions('payment:reconcile')
@@ -39,8 +39,8 @@ export class ReconciliationController {
   @RequirePermissions('payment:reconcile')
   @Get('exceptions')
   @ApiOperation({ summary: 'List reconciliation exceptions' })
-  async listExceptions(@Query('status') status?: string) {
-    return this.reconciliationService.listExceptions(status);
+  async listExceptions(@CurrentUser() user: AuthenticatedContext, @Query('status') status?: string) {
+    return this.reconciliationService.listExceptions(user, status);
   }
 
   @RequirePermissions('payment:reconcile')

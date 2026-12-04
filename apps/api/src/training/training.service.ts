@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
 
 export const enrollSchema = z.object({
   courseId: z.number().int().positive(),
@@ -18,7 +18,10 @@ export type AssessDto = z.infer<typeof assessSchema>;
 
 @Injectable()
 export class TrainingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly geoScope: GeographyScopeService,
+  ) {}
 
   async listCourses() {
     return this.prisma.trainingCourse.findMany({
@@ -28,9 +31,31 @@ export class TrainingService {
   }
 
   async listEnrollments(user: AuthenticatedContext, memberId?: number) {
-    const targetMemberId = memberId ?? user.memberId ?? undefined;
+    if (this.geoScope.isMemberPortalUserOnly(user)) {
+      if (memberId !== undefined && memberId !== user.memberId) {
+        throw new ForbiddenException('Members can only view their own training enrollments');
+      }
+      return this.prisma.trainingEnrollment.findMany({
+        where: { memberId: user.memberId ?? -1 },
+        include: {
+          course: true,
+          member: { select: { id: true, fullName: true, systemMemberCode: true } },
+          assessments: true,
+          certificate: true,
+        },
+        orderBy: { enrolledAt: 'desc' },
+      });
+    }
+
+    const scopeWhere = this.geoScope.buildShgWhere(user);
     return this.prisma.trainingEnrollment.findMany({
-      where: targetMemberId ? { memberId: targetMemberId } : undefined,
+      where: {
+        ...(memberId ? { memberId } : {}),
+        member: {
+          deletedAt: null,
+          memberships: { some: { status: 'ACTIVE', shg: scopeWhere } },
+        },
+      },
       include: {
         course: true,
         member: { select: { id: true, fullName: true, systemMemberCode: true } },
@@ -42,8 +67,26 @@ export class TrainingService {
   }
 
   async enroll(user: AuthenticatedContext, body: EnrollDto) {
-    const memberId = body.memberId || user.memberId;
+    const memberId = body.memberId ?? user.memberId;
     if (!memberId) return { enrolled: false, message: 'No memberId specified' };
+
+    if (this.geoScope.isMemberPortalUserOnly(user) && memberId !== user.memberId) {
+      throw new ForbiddenException('Members can only enroll themselves in courses');
+    }
+
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const scopedMember = await this.prisma.member.findFirst({
+      where: {
+        id: memberId,
+        deletedAt: null,
+        memberships: { some: { status: 'ACTIVE', shg: scopeWhere } },
+      },
+      select: { id: true },
+    });
+    if (!scopedMember) {
+      throw new NotFoundException('Member not found within your authorized scope');
+    }
+
     return this.prisma.trainingEnrollment.upsert({
       where: { courseId_memberId: { courseId: body.courseId, memberId } },
       update: {},
@@ -51,7 +94,21 @@ export class TrainingService {
     });
   }
 
-  async submitAssessment(body: AssessDto) {
+  async submitAssessment(user: AuthenticatedContext, body: AssessDto) {
+    if (!this.geoScope.hasStatewideAccess(user)) {
+      const scopeWhere = this.geoScope.buildShgWhere(user);
+      const scopedEnr = await this.prisma.trainingEnrollment.findFirst({
+        where: {
+          id: body.enrollmentId,
+          member: { memberships: { some: { status: 'ACTIVE', shg: scopeWhere } } },
+        },
+        select: { id: true },
+      });
+      if (!scopedEnr) {
+        throw new NotFoundException('Training enrollment not found within your scope');
+      }
+    }
+
     const passed = body.score >= 60;
     return this.prisma.$transaction(async (tx) => {
       const enr = await tx.trainingEnrollment.findUniqueOrThrow({ where: { id: body.enrollmentId } });
@@ -66,7 +123,7 @@ export class TrainingService {
       if (passed && !certificate) {
         certificate = await tx.certificate.create({
           data: {
-            certificateNumber: `CERT-SS-${Date.now().toString().slice(-6)}-${enr.memberId}`,
+            certificateNumber: `CERT-SS-${crypto.randomUUID().slice(0, 8).toUpperCase()}-${enr.memberId}`,
             enrollmentId: enr.id,
             memberId: enr.memberId,
           },

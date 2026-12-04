@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import * as crypto from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
 
 describe('SakhiSetu End-to-End Workflows A–I (MariaDB + NestJS)', () => {
@@ -20,7 +21,7 @@ describe('SakhiSetu End-to-End Workflows A–I (MariaDB + NestJS)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
+    app = moduleFixture.createNestApplication({ rawBody: true });
     app.setGlobalPrefix('api/v1');
     await app.init();
 
@@ -48,7 +49,7 @@ describe('SakhiSetu End-to-End Workflows A–I (MariaDB + NestJS)', () => {
     await app.close();
   });
 
-  it('Workflow A: Authentication, RBAC enforcement, refresh rotation & reuse revocation', async () => {
+  it('Workflow A: Authentication, RBAC enforcement, refresh rotation, reuse revocation & logout invalidation', async () => {
     // 1. Reject invalid credentials
     await request(app.getHttpServer())
       .post('/api/v1/auth/login')
@@ -61,25 +62,82 @@ describe('SakhiSetu End-to-End Workflows A–I (MariaDB + NestJS)', () => {
       .set('Authorization', `Bearer ${memberToken}`)
       .expect(403);
 
+    // Use a dedicated session for refresh reuse revocation checks so memberToken stays active for downstream workflows
+    const reuseSession = (
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ username: 'member_lakshmi', password: 'SakhiDemo@2026!' })
+        .expect(201)
+    ).body;
+
     // 3. Refresh rotation succeeds and rotates token
     const r1 = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .send({ refreshToken: memberRefreshToken })
+      .send({ refreshToken: reuseSession.refreshToken })
       .expect(201);
     expect(r1.body.accessToken).toBeTruthy();
-    expect(r1.body.refreshToken).not.toBe(memberRefreshToken);
+    expect(r1.body.refreshToken).not.toBe(reuseSession.refreshToken);
 
     // 4. Reusing old refresh token triggers reuse detection (403) and revokes family
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
-      .send({ refreshToken: memberRefreshToken })
+      .send({ refreshToken: reuseSession.refreshToken })
       .expect(403);
 
-    // 5. Subsequent use of rotated token is also revoked
+    // 5. Subsequent use of rotated token is also revoked, AND active access token for that family is immediately rejected (401)
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .send({ refreshToken: r1.body.refreshToken })
       .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${r1.body.accessToken}`)
+      .expect(401);
+
+    // 6. Logout revocation & unrelated session isolation (6-step Priority 4 guarantee)
+    const logoutSession = (
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ username: 'member_lakshmi', password: 'SakhiDemo@2026!' })
+        .expect(201)
+    ).body;
+
+    expect(memberRefreshToken).toBeTruthy();
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${logoutSession.accessToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${logoutSession.accessToken}`)
+      .send({ refreshToken: logoutSession.refreshToken })
+      .expect(201);
+
+    // Previously issued access token is immediately rejected after logout
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${logoutSession.accessToken}`)
+      .expect(401);
+
+    // Logged-out refresh token cannot be replayed
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: logoutSession.refreshToken })
+      .expect(403);
+
+    // Independent active sessions for same user and another user remain valid
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${superToken}`)
+      .expect(200);
   });
 
   it('Workflow H: Geographic scope isolation across District, Mandal, and Field Officer', async () => {
@@ -313,41 +371,80 @@ describe('SakhiSetu End-to-End Workflows A–I (MariaDB + NestJS)', () => {
 
     expect(payRes.body.payment.paymentStatus).toBe('RECORDED_PENDING_CONFIRMATION');
 
+    const signWebhook = (bodyObj: object) => {
+      const secret = app.get(ConfigService).getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
+      const raw = JSON.stringify(bodyObj);
+      const ts = String(Math.floor(Date.now() / 1000));
+      const sig = crypto.createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex');
+      return { raw, ts, sig };
+    };
+
     const evtId = `EVT-E2E-${uniq}`;
+    const capturedPayload = {
+      providerName: 'SANDBOX_UPI',
+      providerEventId: evtId,
+      eventType: 'PAYMENT_CAPTURED',
+      paymentRef: payRef,
+      amount: '500.00',
+    };
+    const signedCapture = signWebhook(capturedPayload);
     const hookRes = await request(app.getHttpServer())
       .post('/api/v1/payments/webhook')
-      .send({
-        providerName: 'SANDBOX_UPI',
-        providerEventId: evtId,
-        eventType: 'PAYMENT_CAPTURED',
-        paymentRef: payRef,
-        amount: '500.00',
-      })
+      .set('Content-Type', 'application/json')
+      .set('X-Webhook-Timestamp', signedCapture.ts)
+      .set('X-Webhook-Signature', signedCapture.sig)
+      .send(signedCapture.raw)
       .expect(201);
     expect(hookRes.body.payment.paymentStatus).toBe('CONFIRMED');
 
-    // Duplicate webhook event rejected
+    // Unsigned webhook rejected (401)
     await request(app.getHttpServer())
       .post('/api/v1/payments/webhook')
-      .send({
-        providerName: 'SANDBOX_UPI',
-        providerEventId: evtId,
-        eventType: 'PAYMENT_CAPTURED',
-        paymentRef: payRef,
-        amount: '500.00',
-      })
+      .set('Content-Type', 'application/json')
+      .send(signedCapture.raw)
+      .expect(401);
+
+    // Duplicate webhook event rejected (409)
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-Webhook-Timestamp', signedCapture.ts)
+      .set('X-Webhook-Signature', signedCapture.sig)
+      .send(signedCapture.raw)
+      .expect(409);
+
+    // Conflicting downgrade on already-CONFIRMED payment rejected (409)
+    const downgradePayload = {
+      providerName: 'SANDBOX_UPI',
+      providerEventId: `EVT-DOWNGRADE-${uniq}`,
+      eventType: 'PAYMENT_FAILED',
+      paymentRef: payRef,
+      amount: '500.00',
+    };
+    const signedDowngrade = signWebhook(downgradePayload);
+    await request(app.getHttpServer())
+      .post('/api/v1/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('X-Webhook-Timestamp', signedDowngrade.ts)
+      .set('X-Webhook-Signature', signedDowngrade.sig)
+      .send(signedDowngrade.raw)
       .expect(409);
 
     // Unmatched payment creates exception
+    const orphanPayload = {
+      providerName: 'SANDBOX_UPI',
+      providerEventId: `EVT-ORPHAN-${uniq}`,
+      eventType: 'PAYMENT_CAPTURED',
+      paymentRef: `ORPHAN-${uniq}`,
+      amount: '750.00',
+    };
+    const signedOrphan = signWebhook(orphanPayload);
     const unmRes = await request(app.getHttpServer())
       .post('/api/v1/payments/webhook')
-      .send({
-        providerName: 'SANDBOX_UPI',
-        providerEventId: `EVT-ORPHAN-${uniq}`,
-        eventType: 'PAYMENT_CAPTURED',
-        paymentRef: `ORPHAN-${uniq}`,
-        amount: '750.00',
-      })
+      .set('Content-Type', 'application/json')
+      .set('X-Webhook-Timestamp', signedOrphan.ts)
+      .set('X-Webhook-Signature', signedOrphan.sig)
+      .send(signedOrphan.raw)
       .expect(201);
     expect(unmRes.body.matched).toBe(false);
     expect(unmRes.body.exception.exceptionType).toBe('UNMATCHED_PAYMENT');

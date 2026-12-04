@@ -138,11 +138,16 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    // Detect refresh token reuse attack: revoke entire family!
+    // Detect refresh token reuse attack: revoke entire family and close active login sessions!
+    const now = new Date();
     if (existing.revokedAt) {
       await this.prisma.refreshToken.updateMany({
         where: { familyId: existing.familyId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        data: { revokedAt: now },
+      });
+      await this.prisma.loginSession.updateMany({
+        where: { familyId: existing.familyId, endedAt: null },
+        data: { endedAt: now },
       });
       await this.prisma.securityEvent.create({
         data: {
@@ -156,22 +161,63 @@ export class AuthService {
       throw new ForbiddenException('Refresh token reuse detected. Session family revoked.');
     }
 
-    if (existing.expiresAt < new Date() || !existing.user.isActive) {
+    if (existing.expiresAt < now || !existing.user.isActive || existing.user.deletedAt) {
       throw new UnauthorizedException('Refresh token expired or account inactive');
     }
 
-    const { rawRefreshToken: nextRawToken, tokenRecord: nextRecord } =
-      await this.issueRefreshToken(
-        existing.userId,
-        existing.familyId,
-        params.deviceInfo,
-        params.ipAddress,
-      );
+    const ttlDays = Number(this.config.get<string>('JWT_REFRESH_TTL_DAYS') || 7);
+    const nextExpiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
+    const nextRawToken = `${crypto.randomBytes(32).toString('hex')}.${existing.familyId}`;
+    const nextTokenHash = this.cryptoService.hashToken(nextRawToken);
 
-    await this.prisma.refreshToken.update({
-      where: { id: existing.id },
-      data: { revokedAt: new Date(), replacedByTokenId: nextRecord.id },
+    const rotation = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: existing.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      if (claimed.count === 0) {
+        await tx.refreshToken.updateMany({
+          where: { familyId: existing.familyId, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        await tx.loginSession.updateMany({
+          where: { familyId: existing.familyId, endedAt: null },
+          data: { endedAt: now },
+        });
+        await tx.securityEvent.create({
+          data: {
+            userId: existing.userId,
+            eventType: 'REFRESH_TOKEN_REUSE_DETECTED',
+            severity: 'CRITICAL',
+            ipAddress: params.ipAddress ?? null,
+            details: { familyId: existing.familyId, concurrentRace: true },
+          },
+        });
+        return { conflict: true as const };
+      }
+
+      const nextRecord = await tx.refreshToken.create({
+        data: {
+          userId: existing.userId,
+          tokenHash: nextTokenHash,
+          familyId: existing.familyId,
+          expiresAt: nextExpiresAt,
+          deviceInfo: params.deviceInfo ?? null,
+          ipAddress: params.ipAddress ?? null,
+        },
+      });
+
+      await tx.refreshToken.update({
+        where: { id: existing.id },
+        data: { replacedByTokenId: nextRecord.id },
+      });
+
+      return { conflict: false as const };
     });
+
+    if (rotation.conflict) {
+      throw new ForbiddenException('Refresh token reuse detected. Session family revoked.');
+    }
 
     const roles = existing.user.userRoles.map((ur) => ur.role.code as RoleCode);
     const accessToken = await this.signAccessToken(
@@ -191,17 +237,35 @@ export class AuthService {
     };
   }
 
-  async logout(refreshToken: string, userId: number, username: string, requestId?: string) {
+  async logout(
+    refreshToken: string,
+    userId: number,
+    username: string,
+    requestId?: string,
+    sessionFamilyId?: string,
+  ) {
     const tokenHash = this.cryptoService.hashToken(refreshToken);
     const existing = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    const familiesToRevoke = new Set<string>();
     if (existing && existing.userId === userId) {
+      familiesToRevoke.add(existing.familyId);
+    }
+    if (
+      sessionFamilyId &&
+      (!existing || existing.userId !== userId || existing.familyId === sessionFamilyId)
+    ) {
+      familiesToRevoke.add(sessionFamilyId);
+    }
+
+    const now = new Date();
+    for (const familyId of familiesToRevoke) {
       await this.prisma.refreshToken.updateMany({
-        where: { familyId: existing.familyId, revokedAt: null },
-        data: { revokedAt: new Date() },
+        where: { userId, familyId, revokedAt: null },
+        data: { revokedAt: now },
       });
       await this.prisma.loginSession.updateMany({
-        where: { familyId: existing.familyId, endedAt: null },
-        data: { endedAt: new Date() },
+        where: { userId, familyId, endedAt: null },
+        data: { endedAt: now },
       });
     }
     await this.auditService.log({

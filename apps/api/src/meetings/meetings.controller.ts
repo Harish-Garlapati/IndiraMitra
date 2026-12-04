@@ -48,10 +48,11 @@ export class MeetingsController {
   @RequirePermissions('meeting:manage')
   @Post(':id/attendance')
   async recordAttendance(
+    @CurrentUser() user: AuthenticatedContext,
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(attendanceSchema)) body: AttendanceDto,
   ) {
-    return this.meetingsService.recordAttendance(id, body);
+    return this.meetingsService.recordAttendance(user, id, body);
   }
 
   @RequirePermissions('meeting:manage')
@@ -67,9 +68,10 @@ export class MeetingsController {
   @RequirePermissions('meeting:manage')
   @Post(':id/resolutions')
   async addResolution(
+    @CurrentUser() user: AuthenticatedContext,
     @Param('id', ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(resolutionSchema)) body: ResolutionDto,
   ) {
-    return this.meetingsService.addResolution(id, body);
+    return this.meetingsService.addResolution(user, id, body);
   }
 }

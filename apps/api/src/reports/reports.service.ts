@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { decimalStringToPaise, paiseToDecimalString } from '@sakhisetu/shared-types';
 import { PrismaService } from '../database/prisma.service';
 import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
@@ -66,15 +66,41 @@ export class ReportsService {
       }),
       this.prisma.schemeApplication.count({ where: { shg: shgFilter } }),
       this.prisma.benefitRecord.findMany({ where: { schemeApplication: { shg: shgFilter } } }),
-      this.prisma.fieldOfficer.count({ where: { isActive: true } }),
+      this.prisma.fieldOfficer.count({
+        where: {
+          isActive: true,
+          ...(this.geoScope.hasStatewideAccess(user) && !districtId && !mandalId
+            ? {}
+            : {
+                ...(districtId ? { districtId } : {}),
+                ...(mandalId ? { mandalId } : {}),
+                assignments: { some: { isActive: true, shg: shgFilter } },
+              }),
+        },
+      }),
       this.prisma.grievance.count({
         where: {
           status: { in: ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'ESCALATED'] },
-          OR: [{ shgId: null }, { shg: shgFilter }],
+          ...(this.geoScope.hasStatewideAccess(user) && !districtId && !mandalId
+            ? { OR: [{ shgId: null }, { shg: shgFilter }] }
+            : { shg: shgFilter }),
         },
       }),
-      this.prisma.syncConflict.count({ where: { resolutionStatus: 'OPEN' } }),
-      this.prisma.reconciliationException.count({ where: { status: 'OPEN' } }),
+      this.prisma.syncConflict.count({
+        where: {
+          resolutionStatus: 'OPEN',
+          ...(this.geoScope.hasStatewideAccess(user) && !districtId && !mandalId
+            ? {}
+            : {
+                offlineSyncEvent: {
+                  fieldOfficer: { assignments: { some: { isActive: true, shg: shgFilter } } },
+                },
+              }),
+        },
+      }),
+      this.geoScope.hasStatewideAccess(user) && !districtId && !mandalId
+        ? this.prisma.reconciliationException.count({ where: { status: 'OPEN' } })
+        : Promise.resolve(0),
       this.prisma.meeting.findMany({
         where: { shg: shgFilter },
         orderBy: { scheduledAt: 'desc' },
@@ -136,14 +162,43 @@ export class ReportsService {
   }
 
   async getMemberDashboard(user: AuthenticatedContext, memberIdParam?: number) {
-    const memberId = memberIdParam ?? user.memberId;
-    if (!memberId) {
-      // Fallback to first member if an admin previews member portal
-      const first = await this.prisma.member.findFirst({ orderBy: { id: 'asc' } });
+    if (this.geoScope.isMemberPortalUserOnly(user)) {
+      if (memberIdParam && memberIdParam !== user.memberId) {
+        throw new ForbiddenException('Members may only access their own dashboard');
+      }
+      if (!user.memberId) {
+        throw new ForbiddenException('No member profile linked to account');
+      }
+      return this.buildMemberDashboard(user.memberId, user.userId);
+    }
+
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const targetMemberId = memberIdParam ?? user.memberId;
+
+    if (!targetMemberId) {
+      const first = await this.prisma.member.findFirst({
+        where: {
+          deletedAt: null,
+          memberships: { some: { status: 'ACTIVE', shg: scopeWhere } },
+        },
+        orderBy: { id: 'asc' },
+      });
       if (!first) return { empty: true };
       return this.buildMemberDashboard(first.id, user.userId);
     }
-    return this.buildMemberDashboard(memberId, user.userId);
+
+    const scopedMember = await this.prisma.member.findFirst({
+      where: {
+        id: targetMemberId,
+        deletedAt: null,
+        memberships: { some: { status: 'ACTIVE', shg: scopeWhere } },
+      },
+      select: { id: true },
+    });
+    if (!scopedMember) {
+      throw new NotFoundException('Member not found within your authorized geographic scope');
+    }
+    return this.buildMemberDashboard(scopedMember.id, user.userId);
   }
 
   async exportCsv(user: AuthenticatedContext, type = 'shg-performance'): Promise<{ csv: string; filename: string }> {

@@ -34,25 +34,34 @@ export class BusinessesController {
 
   @RequirePermissions('business:manage')
   @Post('products')
-  async addProduct(@Body(new ZodValidationPipe(createProductSchema)) body: CreateProductDto) {
-    return this.businessesService.addProduct(body);
+  async addProduct(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(createProductSchema)) body: CreateProductDto,
+  ) {
+    return this.businessesService.addProduct(user, body);
   }
 
   @RequirePermissions('business:manage')
   @Post('orders')
-  async createOrder(@Body(new ZodValidationPipe(createOrderSchema)) body: CreateOrderDto) {
-    return this.businessesService.createOrder(body);
+  async createOrder(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(createOrderSchema)) body: CreateOrderDto,
+  ) {
+    return this.businessesService.createOrder(user, body);
   }
 
   @RequirePermissions('business:manage')
   @Post('expenses')
-  async addExpense(@Body(new ZodValidationPipe(createExpenseSchema)) body: CreateExpenseDto) {
-    return this.businessesService.addExpense(body);
+  async addExpense(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(createExpenseSchema)) body: CreateExpenseDto,
+  ) {
+    return this.businessesService.addExpense(user, body);
   }
 
   @RequirePermissions('business:read')
   @Get(':id/pnl')
-  async getPnl(@Param('id', ParseIntPipe) id: number) {
-    return this.businessesService.getPnl(id);
+  async getPnl(@CurrentUser() user: AuthenticatedContext, @Param('id', ParseIntPipe) id: number) {
+    return this.businessesService.getPnl(user, id);
   }
 }

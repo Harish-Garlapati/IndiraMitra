@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { createGrievanceSchema } from '@sakhisetu/validation';
 import { PrismaService } from '../database/prisma.service';
@@ -23,11 +24,28 @@ export class GrievancesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(user: AuthenticatedContext, status?: string) {
+  private buildVisibilityWhere(user: AuthenticatedContext) {
+    if (this.geoScope.isMemberPortalUserOnly(user)) {
+      return {
+        OR: [
+          { memberId: user.memberId ?? -1 },
+          { submittedByUserId: user.userId },
+        ],
+      };
+    }
     const scopeWhere = this.geoScope.buildShgWhere(user);
+    if (this.geoScope.hasStatewideAccess(user)) {
+      return { OR: [{ shgId: null }, { shg: scopeWhere }] };
+    }
+    return {
+      OR: [{ shg: scopeWhere }, { submittedByUserId: user.userId }],
+    };
+  }
+
+  async list(user: AuthenticatedContext, status?: string) {
     return this.prisma.grievance.findMany({
       where: {
-        OR: [{ shgId: null }, { shg: scopeWhere }],
+        ...this.buildVisibilityWhere(user),
         ...(status ? { status } : {}),
       },
       include: {
@@ -40,9 +58,12 @@ export class GrievancesService {
     });
   }
 
-  async findOne(id: number) {
-    const g = await this.prisma.grievance.findUnique({
-      where: { id },
+  async findOne(user: AuthenticatedContext, id: number) {
+    const g = await this.prisma.grievance.findFirst({
+      where: {
+        id,
+        ...this.buildVisibilityWhere(user),
+      },
       include: {
         shg: true,
         member: { select: { id: true, systemMemberCode: true, fullName: true } },
@@ -55,10 +76,34 @@ export class GrievancesService {
   }
 
   async create(user: AuthenticatedContext, body: CreateGrievanceDto, requestId?: string) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    if (this.geoScope.isMemberPortalUserOnly(user)) {
+      if (body.memberId !== undefined && body.memberId !== user.memberId) {
+        throw new ForbiddenException('Members can only submit grievances for themselves');
+      }
+      if (body.shgId !== undefined) {
+        const shg = await this.prisma.shg.findFirst({
+          where: { AND: [scopeWhere, { id: body.shgId }] },
+          select: { id: true },
+        });
+        if (!shg) {
+          throw new ForbiddenException('Target SHG is outside your authorized scope');
+        }
+      }
+    } else if (!this.geoScope.hasStatewideAccess(user) && body.shgId !== undefined) {
+      const shg = await this.prisma.shg.findFirst({
+        where: { AND: [scopeWhere, { id: body.shgId }] },
+        select: { id: true },
+      });
+      if (!shg) {
+        throw new ForbiddenException('Target SHG is outside your authorized geographic scope');
+      }
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const grv = await tx.grievance.create({
         data: {
-          ticketNumber: `GRV-${Date.now().toString().slice(-8)}`,
+          ticketNumber: `GRV-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
           shgId: body.shgId ?? null,
           memberId: body.memberId ?? user.memberId ?? null,
           category: body.category,
@@ -95,6 +140,13 @@ export class GrievancesService {
   }
 
   async assign(user: AuthenticatedContext, id: number, body: AssignGrievanceDto) {
+    if (!this.geoScope.hasStatewideAccess(user)) {
+      const scoped = await this.prisma.grievance.findFirst({
+        where: { id, shg: this.geoScope.buildShgWhere(user) },
+        select: { id: true },
+      });
+      if (!scoped) throw new NotFoundException('Grievance ticket not found in your scope');
+    }
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.grievance.findUniqueOrThrow({ where: { id } });
       await tx.grievanceAssignment.create({
@@ -123,6 +175,13 @@ export class GrievancesService {
     body: UpdateGrievanceStatusDto,
     requestId?: string,
   ) {
+    if (!this.geoScope.hasStatewideAccess(user)) {
+      const scoped = await this.prisma.grievance.findFirst({
+        where: { id, shg: this.geoScope.buildShgWhere(user) },
+        select: { id: true },
+      });
+      if (!scoped) throw new NotFoundException('Grievance ticket not found in your scope');
+    }
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.grievance.findUniqueOrThrow({ where: { id } });
       const updated = await tx.grievance.update({

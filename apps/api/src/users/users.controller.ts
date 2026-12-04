@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateUserDto, UsersService, createUserSchema } from './users.service';
-import { RequirePermissions } from '../common/decorators/auth.decorators';
+import { CurrentUser, RequirePermissions } from '../common/decorators/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { AuthenticatedContext } from '../common/services/geography-scope.service';
 
 @ApiTags('Users & Roles')
 @ApiBearerAuth()
@@ -27,7 +28,10 @@ export class UsersController {
   @RequirePermissions('user:manage')
   @Post('users')
   @ApiOperation({ summary: 'Create user with role and geographic scope' })
-  async createUser(@Body(new ZodValidationPipe(createUserSchema)) body: CreateUserDto) {
-    return this.usersService.createUser(body);
+  async createUser(
+    @CurrentUser() actor: AuthenticatedContext,
+    @Body(new ZodValidationPipe(createUserSchema)) body: CreateUserDto,
+  ) {
+    return this.usersService.createUser(actor, body);
   }
 }

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { SchemesService } from './schemes.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
@@ -14,6 +15,25 @@ describe('SchemesService', () => {
     scopes: [{ scopeLevel: 'STATE', stateId: 1 }],
   };
 
+  it('prevents ordinary members from applying for welfare schemes on behalf of other members', async () => {
+    const memberUser: AuthenticatedContext = {
+      ...user,
+      userId: 14,
+      username: 'member_kavitha',
+      memberId: 15,
+      roles: ['SHG_MEMBER'],
+      scopes: [{ scopeLevel: 'SHG', shgId: 2 }],
+    };
+    const prisma = {} as PrismaService;
+    const geoScope = new GeographyScopeService();
+    const audit = { log: jest.fn() } as unknown as AuditService;
+    const service = new SchemesService(prisma, geoScope, audit);
+
+    await expect(
+      service.apply(memberUser, { schemeId: 1, shgId: 2, memberId: 1, consentGranted: true }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('submits prototype scheme application with NOT_VERIFIED_EXTERNAL guard and audit log', async () => {
     const txMock = {
       schemeApplication: {
@@ -21,8 +41,11 @@ describe('SchemesService', () => {
       },
       schemeStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
-    const prisma = { $transaction: jest.fn().mockImplementation(async (cb) => cb(txMock)) } as unknown as PrismaService;
-    const geoScope = { buildShgWhere: jest.fn() } as unknown as GeographyScopeService;
+    const prisma = {
+      shgMembership: { findFirst: jest.fn().mockResolvedValue({ id: 1 }) },
+      $transaction: jest.fn().mockImplementation(async (cb) => cb(txMock)),
+    } as unknown as PrismaService;
+    const geoScope = new GeographyScopeService();
     const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
 
     const service = new SchemesService(prisma, geoScope, audit);

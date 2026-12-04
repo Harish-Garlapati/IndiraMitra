@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { createMeetingSchema } from '@sakhisetu/validation';
 import { PrismaService } from '../database/prisma.service';
@@ -66,9 +67,18 @@ export class MeetingsService {
   }
 
   async create(user: AuthenticatedContext, body: CreateMeetingDto, requestId?: string) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const shg = await this.prisma.shg.findFirst({
+      where: { AND: [scopeWhere, { id: body.shgId }] },
+      select: { id: true },
+    });
+    if (!shg) {
+      throw new ForbiddenException('Target SHG is outside your authorized geographic scope');
+    }
+
     const meeting = await this.prisma.meeting.create({
       data: {
-        meetingCode: `MTG-${Date.now().toString().slice(-8)}`,
+        meetingCode: `MTG-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
         shgId: body.shgId,
         title: body.title,
         meetingType: body.meetingType,
@@ -90,7 +100,24 @@ export class MeetingsService {
     return meeting;
   }
 
-  async recordAttendance(id: number, body: AttendanceDto) {
+  async recordAttendance(user: AuthenticatedContext, id: number, body: AttendanceDto) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const meeting = await this.prisma.meeting.findFirst({
+      where: { id, shg: scopeWhere },
+      select: { id: true, shgId: true },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found in scope');
+
+    const memberIds = body.records.map((r) => r.memberId);
+    const memberships = await this.prisma.shgMembership.findMany({
+      where: { shgId: meeting.shgId, memberId: { in: memberIds }, status: 'ACTIVE' },
+      select: { memberId: true },
+    });
+    const allowedSet = new Set(memberships.map((m) => m.memberId));
+    if (memberIds.some((mid) => !allowedSet.has(mid))) {
+      throw new ForbiddenException('All attendance records must belong to active members of this SHG');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       for (const rec of body.records) {
         await tx.meetingAttendance.upsert({
@@ -105,17 +132,31 @@ export class MeetingsService {
   }
 
   async addMinutes(user: AuthenticatedContext, id: number, body: MinutesDto) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const meeting = await this.prisma.meeting.findFirst({
+      where: { id, shg: scopeWhere },
+      select: { id: true },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found in scope');
+
     return this.prisma.meetingMinute.create({
       data: { meetingId: id, summary: body.summary, recordedByUserId: user.userId },
     });
   }
 
-  async addResolution(id: number, body: ResolutionDto) {
+  async addResolution(user: AuthenticatedContext, id: number, body: ResolutionDto) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const meeting = await this.prisma.meeting.findFirst({
+      where: { id, shg: scopeWhere },
+      select: { id: true },
+    });
+    if (!meeting) throw new NotFoundException('Meeting not found in scope');
+
     return this.prisma.$transaction(async (tx) => {
       const resolution = await tx.meetingResolution.create({
         data: {
           meetingId: id,
-          resolutionNumber: `RES-${id}-${Date.now().toString().slice(-5)}`,
+          resolutionNumber: `RES-${id}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           subject: body.subject,
           decisionText: body.decisionText,
           status: 'PASSED',

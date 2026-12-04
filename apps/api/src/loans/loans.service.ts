@@ -5,6 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { loanApplicationSchema, loanRepaymentSchema } from '@sakhisetu/validation';
 import { decimalStringToPaise, paiseToDecimalString } from '@sakhisetu/shared-types';
@@ -27,9 +29,12 @@ export class LoansService {
 
   async listApplications(user: AuthenticatedContext, status?: string) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
+    const memberOnlyFilter =
+      this.geoScope.isMemberPortalUserOnly(user) ? { memberId: user.memberId ?? -1 } : {};
     return this.prisma.loanApplication.findMany({
       where: {
         shg: scopeWhere,
+        ...memberOnlyFilter,
         ...(status ? { status } : {}),
       },
       include: {
@@ -44,9 +49,15 @@ export class LoansService {
 
   async listLoans(user: AuthenticatedContext, status?: string) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
+    const memberRestrict =
+      this.geoScope.isOrdinaryMemberOnly(user) ||
+      (this.geoScope.isMemberPortalUserOnly(user) && !user.permissions.includes('loan:repay'))
+        ? { memberId: user.memberId ?? -1 }
+        : {};
     return this.prisma.loanAccount.findMany({
       where: {
         shg: scopeWhere,
+        ...memberRestrict,
         ...(status ? { status } : {}),
       },
       include: {
@@ -71,10 +82,16 @@ export class LoansService {
 
   async findOneLoan(user: AuthenticatedContext, idOrNumber: string) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
+    const memberRestrict =
+      this.geoScope.isOrdinaryMemberOnly(user) ||
+      (this.geoScope.isMemberPortalUserOnly(user) && !user.permissions.includes('loan:repay'))
+        ? { memberId: user.memberId ?? -1 }
+        : {};
     const isNumeric = /^\d+$/.test(idOrNumber);
     const loan = await this.prisma.loanAccount.findFirst({
       where: {
         shg: scopeWhere,
+        ...memberRestrict,
         ...(isNumeric ? { id: Number(idOrNumber) } : { publicId: idOrNumber }),
       },
       include: {
@@ -120,6 +137,9 @@ export class LoansService {
     dto: z.infer<typeof loanApplicationSchema>,
     requestId?: string,
   ) {
+    if (this.geoScope.isMemberPortalUserOnly(user) && dto.memberId !== user.memberId) {
+      throw new ForbiddenException('Members can only submit loan applications for themselves');
+    }
     const scopeWhere = this.geoScope.buildShgWhere(user);
     const membership = await this.prisma.shgMembership.findFirst({
       where: { shgId: dto.shgId, memberId: dto.memberId, status: 'ACTIVE', shg: scopeWhere },
@@ -129,7 +149,7 @@ export class LoansService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const appNum = `LAPP-${Date.now().toString().slice(-8)}-${dto.memberId}`;
+      const appNum = `LAPP-${crypto.randomUUID().slice(0, 10).toUpperCase()}-${dto.memberId}`;
       const app = await tx.loanApplication.create({
         data: {
           applicationNumber: appNum,
@@ -213,77 +233,94 @@ export class LoansService {
     }
 
     const finalPrincipal = sanctionedAmount || app.requestedPrincipal.toString();
+    if (decision === 'APPROVED' && decimalStringToPaise(finalPrincipal) <= 0n) {
+      throw new BadRequestException('Sanctioned principal must be greater than zero');
+    }
 
-    return this.prisma.$transaction(async (tx) => {
-      await tx.loanApproval.create({
-        data: {
-          loanApplicationId: app.id,
-          approverUserId: user.userId,
-          decision,
-          sanctionedAmount: decision === 'APPROVED' ? finalPrincipal : null,
-          externalSanctionRef: externalSanctionRef || null,
-          remarks: remarks || null,
-        },
-      });
-
-      const updatedApp = await tx.loanApplication.update({
-        where: { id: app.id },
-        data: { status: decision },
-      });
-
-      const pendingReq = await tx.approvalRequest.findFirst({
-        where: { entityType: 'LOAN_APPLICATION', entityId: app.id, status: 'PENDING' },
-      });
-      if (pendingReq) {
-        await tx.approvalRequest.update({
-          where: { id: pendingReq.id },
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const appLock = await tx.loanApplication.updateMany({
+          where: { id: app.id, status: 'SUBMITTED' },
           data: { status: decision },
         });
-        await tx.approvalAction.create({
-          data: {
-            approvalRequestId: pendingReq.id,
-            checkerUserId: user.userId,
-            action: decision === 'APPROVED' ? 'APPROVE' : 'REJECT',
-            reason: remarks || null,
-          },
-        });
-      }
+        if (appLock.count === 0) {
+          throw new ConflictException(`Loan application ${app.applicationNumber} has already been processed`);
+        }
 
-      let loanAccount = null;
-      if (decision === 'APPROVED') {
-        loanAccount = await tx.loanAccount.create({
+        await tx.loanApproval.create({
           data: {
-            loanNumber: `LN-${Date.now().toString().slice(-8)}-${app.id}`,
-            externalLenderRef: externalSanctionRef || null,
             loanApplicationId: app.id,
-            shgId: app.shgId,
-            memberId: app.memberId,
-            lenderCategory: app.lenderCategory,
-            lenderName: app.lenderName,
-            sanctionedPrincipal: finalPrincipal,
-            annualInterestRate: app.annualInterestRate,
-            tenureMonths: app.tenureMonths,
-            status: 'SANCTIONED',
+            approverUserId: user.userId,
+            decision,
+            sanctionedAmount: decision === 'APPROVED' ? finalPrincipal : null,
+            externalSanctionRef: externalSanctionRef || null,
+            remarks: remarks || null,
           },
         });
+
+        const updatedApp = await tx.loanApplication.findUniqueOrThrow({ where: { id: app.id } });
+
+        const pendingReq = await tx.approvalRequest.findFirst({
+          where: { entityType: 'LOAN_APPLICATION', entityId: app.id, status: 'PENDING' },
+        });
+        if (pendingReq) {
+          const wfClaim = await tx.approvalRequest.updateMany({
+            where: { id: pendingReq.id, status: 'PENDING' },
+            data: { status: decision },
+          });
+          if (wfClaim.count > 0) {
+            await tx.approvalAction.create({
+              data: {
+                approvalRequestId: pendingReq.id,
+                checkerUserId: user.userId,
+                action: decision === 'APPROVED' ? 'APPROVE' : 'REJECT',
+                reason: remarks || null,
+              },
+            });
+          }
+        }
+
+        let loanAccount = null;
+        if (decision === 'APPROVED') {
+          loanAccount = await tx.loanAccount.create({
+            data: {
+              loanNumber: `LN-${crypto.randomUUID().slice(0, 10).toUpperCase()}-${app.id}`,
+              externalLenderRef: externalSanctionRef || null,
+              loanApplicationId: app.id,
+              shgId: app.shgId,
+              memberId: app.memberId,
+              lenderCategory: app.lenderCategory,
+              lenderName: app.lenderName,
+              sanctionedPrincipal: finalPrincipal,
+              annualInterestRate: app.annualInterestRate,
+              tenureMonths: app.tenureMonths,
+              status: 'SANCTIONED',
+            },
+          });
+        }
+
+        await this.audit.log(
+          {
+            actorUserId: user.userId,
+            actorUsername: user.username,
+            action: `LOAN_APPLICATION_${decision}`,
+            entityType: 'LOAN_APPLICATION',
+            entityId: app.id,
+            newValues: { decision, sanctionedAmount: finalPrincipal, loanNumber: loanAccount?.loanNumber },
+            reason: remarks,
+            requestId,
+          },
+          tx,
+        );
+
+        return { application: updatedApp, loanAccount };
+      });
+    } catch (err: unknown) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException(`Loan application ${app.applicationNumber} has already been processed`);
       }
-
-      await this.audit.log(
-        {
-          actorUserId: user.userId,
-          actorUsername: user.username,
-          action: `LOAN_APPLICATION_${decision}`,
-          entityType: 'LOAN_APPLICATION',
-          entityId: app.id,
-          newValues: { decision, sanctionedAmount: finalPrincipal, loanNumber: loanAccount?.loanNumber },
-          reason: remarks,
-          requestId,
-        },
-        tx,
-      );
-
-      return { application: updatedApp, loanAccount };
-    });
+      throw err;
+    }
   }
 
   async disburseLoan(
@@ -313,19 +350,8 @@ export class LoansService {
     });
 
     return this.prisma.$transaction(async (tx) => {
-      const disbursement = await tx.loanDisbursement.create({
-        data: {
-          disbursementRef: `DISB-${loan.id}-${Date.now().toString().slice(-6)}`,
-          loanAccountId: loan.id,
-          amount: loan.sanctionedPrincipal,
-          mode,
-          disbursementDate: start,
-          recordedByUserId: user.userId,
-        },
-      });
-
-      const updatedLoan = await tx.loanAccount.update({
-        where: { id: loan.id },
+      const disbLock = await tx.loanAccount.updateMany({
+        where: { id: loan.id, status: 'SANCTIONED', version: loan.version },
         data: {
           disbursedPrincipal: loan.sanctionedPrincipal,
           outstandingPrincipal: schedulePlan.totalPrincipal,
@@ -335,6 +361,22 @@ export class LoansService {
           version: { increment: 1 },
         },
       });
+      if (disbLock.count === 0) {
+        throw new ConflictException(`Concurrent disbursement detected or invalid status for ${loan.loanNumber}`);
+      }
+
+      const disbursement = await tx.loanDisbursement.create({
+        data: {
+          disbursementRef: `DISB-${loan.id}-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
+          loanAccountId: loan.id,
+          amount: loan.sanctionedPrincipal,
+          mode,
+          disbursementDate: start,
+          recordedByUserId: user.userId,
+        },
+      });
+
+      const updatedLoan = await tx.loanAccount.findUniqueOrThrow({ where: { id: loan.id } });
 
       const loanSchedule = await tx.loanSchedule.create({
         data: {
@@ -387,7 +429,11 @@ export class LoansService {
   ) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
     const exists = await this.prisma.loanAccount.findFirst({
-      where: { id: loanAccountId, shg: scopeWhere },
+      where: {
+        id: loanAccountId,
+        shg: scopeWhere,
+        ...(this.geoScope.isOrdinaryMemberOnly(user) ? { memberId: user.memberId ?? -1 } : {}),
+      },
     });
     if (!exists) {
       throw new NotFoundException('Loan account not found in your scope');
@@ -398,20 +444,21 @@ export class LoansService {
       `POST /api/v1/loans/${loanAccountId}/repayments`,
       dto,
       async () => {
-        const dupRef = await this.prisma.loanRepayment.findUnique({
-          where: { paymentReference: dto.paymentReference },
-        });
-        if (dupRef) {
-          throw new ConflictException(`Duplicate payment reference "${dto.paymentReference}"`);
-        }
-
         const amountPaise = decimalStringToPaise(dto.amount);
         if (amountPaise <= 0n) {
           throw new BadRequestException('Repayment amount must be positive');
         }
 
-        return this.prisma.$transaction(async (tx) => {
-          const loan = await tx.loanAccount.findUniqueOrThrow({ where: { id: loanAccountId } });
+        try {
+          return await this.prisma.$transaction(async (tx) => {
+            const dupRef = await tx.loanRepayment.findUnique({
+              where: { paymentReference: dto.paymentReference },
+            });
+            if (dupRef) {
+              throw new ConflictException(`Duplicate payment reference "${dto.paymentReference}"`);
+            }
+
+            const loan = await tx.loanAccount.findUniqueOrThrow({ where: { id: loanAccountId } });
           if (!['ACTIVE', 'OVERDUE'].includes(loan.status)) {
             throw new ConflictException(`Cannot post repayment for loan in status ${loan.status}`);
           }
@@ -460,7 +507,7 @@ export class LoansService {
             throw new BadRequestException('Repayment exceeds remaining scheduled installments');
           }
 
-          const repaymentNumber = `REP-${loan.id}-${Date.now().toString().slice(-6)}`;
+          const repaymentNumber = `REP-${loan.id}-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
           const repayment = await tx.loanRepayment.create({
             data: {
               repaymentNumber,
@@ -537,7 +584,7 @@ export class LoansService {
             throw new ConflictException('Concurrent modification on loan account');
           }
 
-          const receiptNumber = `RCPT-EMI-${Date.now().toString().slice(-8)}-${repayment.id}`;
+          const receiptNumber = `RCPT-EMI-${crypto.randomUUID().slice(0, 10).toUpperCase()}`;
           const receipt = await tx.receipt.create({
             data: {
               receiptNumber,
@@ -553,7 +600,7 @@ export class LoansService {
             await tx.loanClosure.create({
               data: {
                 loanAccountId: loan.id,
-                closureNumber: `LCLS-${loan.id}-${Date.now().toString().slice(-5)}`,
+                closureNumber: `LCLS-${loan.id}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
                 closedByUserId: user.userId,
                 waiverAmount: '0.00',
                 remarks: 'Loan closed automatically after full principal and interest repayment.',
@@ -581,14 +628,20 @@ export class LoansService {
             tx,
           );
 
-          return {
-            repayment,
-            receipt,
-            outstandingPrincipal: paiseToDecimalString(nextOutPrin),
-            outstandingInterest: paiseToDecimalString(nextOutInt),
-            status: isFullyClosed ? 'CLOSED' : 'ACTIVE',
-          };
-        });
+            return {
+              repayment,
+              receipt,
+              outstandingPrincipal: paiseToDecimalString(nextOutPrin),
+              outstandingInterest: paiseToDecimalString(nextOutInt),
+              status: isFullyClosed ? 'CLOSED' : 'ACTIVE',
+            };
+          });
+        } catch (err: unknown) {
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+            throw new ConflictException(`Duplicate payment reference "${dto.paymentReference}"`);
+          }
+          throw err;
+        }
       },
     );
     return { ...data, idempotentReplay: replayed };

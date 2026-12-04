@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as crypto from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
 import { AuthenticatedContext } from '../common/services/geography-scope.service';
@@ -98,7 +99,7 @@ export class IntegrationsService {
       const job = await tx.integrationSyncJob.create({
         data: {
           integrationConfigId: cfg.id,
-          jobCode: `JOB-${cfg.providerCode}-${Date.now().toString().slice(-6)}`,
+          jobCode: `JOB-${cfg.providerCode}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           direction: result.direction,
           recordsProcessed: result.recordsProcessed,
           recordsFailed: result.recordsFailed,

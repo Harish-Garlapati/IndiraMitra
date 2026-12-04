@@ -16,13 +16,19 @@ describe('GrievancesService', () => {
     scopes: [{ scopeLevel: 'SHG', shgId: 1 }],
   };
 
-  it('throws NotFoundException when ticket is absent', async () => {
-    const prisma = { grievance: { findUnique: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
-    const geoScope = { buildShgWhere: jest.fn() } as unknown as GeographyScopeService;
+  const makeGeoScope = (isMember = true, statewide = false) =>
+    ({
+      isMemberPortalUserOnly: jest.fn().mockReturnValue(isMember),
+      hasStatewideAccess: jest.fn().mockReturnValue(statewide),
+      buildShgWhere: jest.fn().mockReturnValue({ deletedAt: null, OR: [{ id: 1 }] }),
+    }) as unknown as GeographyScopeService;
+
+  it('throws NotFoundException when ticket is absent or outside caller visibility', async () => {
+    const prisma = { grievance: { findFirst: jest.fn().mockResolvedValue(null) } } as unknown as PrismaService;
     const audit = { log: jest.fn() } as unknown as AuditService;
 
-    const service = new GrievancesService(prisma, geoScope, audit);
-    await expect(service.findOne(999)).rejects.toThrow(NotFoundException);
+    const service = new GrievancesService(prisma, makeGeoScope(), audit);
+    await expect(service.findOne(memberUser, 999)).rejects.toThrow(NotFoundException);
   });
 
   it('transitions grievance status cleanly and records status history and audit trail', async () => {
@@ -34,12 +40,12 @@ describe('GrievancesService', () => {
       grievanceStatusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = {
+      grievance: { findFirst: jest.fn().mockResolvedValue({ id: 4 }) },
       $transaction: jest.fn().mockImplementation(async (cb) => cb(txMock)),
     } as unknown as PrismaService;
-    const geoScope = { buildShgWhere: jest.fn() } as unknown as GeographyScopeService;
     const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
 
-    const service = new GrievancesService(prisma, geoScope, audit);
+    const service = new GrievancesService(prisma, makeGeoScope(false, false), audit);
     const updated = await service.updateStatus(
       memberUser,
       4,

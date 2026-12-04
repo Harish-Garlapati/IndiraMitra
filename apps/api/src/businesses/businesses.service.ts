@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import * as crypto from 'node:crypto';
 import { z } from 'zod';
 import { decimalStringToPaise, paiseToDecimalString } from '@sakhisetu/shared-types';
 import { PrismaService } from '../database/prisma.service';
@@ -61,7 +62,19 @@ export class BusinessesService {
     return this.prisma.productCategory.findMany();
   }
 
-  async addProduct(body: CreateProductDto) {
+  private async assertBusinessScope(user: AuthenticatedContext, businessProfileId: number) {
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const biz = await this.prisma.businessProfile.findFirst({
+      where: { id: businessProfileId, deletedAt: null, shg: scopeWhere },
+      select: { id: true },
+    });
+    if (!biz) {
+      throw new NotFoundException('Business profile not found within your authorized scope');
+    }
+  }
+
+  async addProduct(user: AuthenticatedContext, body: CreateProductDto) {
+    await this.assertBusinessScope(user, body.businessProfileId);
     return this.prisma.$transaction(async (tx) => {
       const prod = await tx.product.create({ data: body });
       if (body.stockQuantity > 0) {
@@ -73,13 +86,17 @@ export class BusinessesService {
     });
   }
 
-  async createOrder(body: CreateOrderDto) {
+  async createOrder(user: AuthenticatedContext, body: CreateOrderDto) {
+    await this.assertBusinessScope(user, body.businessProfileId);
     return this.prisma.$transaction(async (tx) => {
       let totalPaise = 0n;
       const lineItems: { productId: number; quantity: number; unitPrice: string; lineTotal: string }[] = [];
 
       for (const item of body.items) {
         const prod = await tx.product.findUniqueOrThrow({ where: { id: item.productId } });
+        if (prod.businessProfileId !== body.businessProfileId) {
+          throw new BadRequestException(`Product ${prod.name} does not belong to target business`);
+        }
         if (prod.stockQuantity < item.quantity) {
           throw new BadRequestException(`Insufficient inventory for ${prod.name}`);
         }
@@ -92,10 +109,17 @@ export class BusinessesService {
           unitPrice: prod.unitPrice.toString(),
           lineTotal: paiseToDecimalString(linePaise),
         });
-        await tx.product.update({
-          where: { id: prod.id },
+        const decResult = await tx.product.updateMany({
+          where: {
+            id: prod.id,
+            businessProfileId: body.businessProfileId,
+            stockQuantity: { gte: item.quantity },
+          },
           data: { stockQuantity: { decrement: item.quantity } },
         });
+        if (decResult.count === 0) {
+          throw new BadRequestException(`Insufficient concurrent inventory for ${prod.name}`);
+        }
         await tx.inventoryTransaction.create({
           data: { productId: prod.id, txType: 'SALE', quantity: -item.quantity, remarks: `Order by ${body.buyerName}` },
         });
@@ -103,7 +127,7 @@ export class BusinessesService {
 
       const order = await tx.order.create({
         data: {
-          orderNumber: `ORD-${Date.now().toString().slice(-7)}`,
+          orderNumber: `ORD-${crypto.randomUUID().slice(0, 10).toUpperCase()}`,
           businessProfileId: body.businessProfileId,
           buyerName: body.buyerName,
           totalAmount: paiseToDecimalString(totalPaise),
@@ -126,11 +150,13 @@ export class BusinessesService {
     });
   }
 
-  async addExpense(body: CreateExpenseDto) {
+  async addExpense(user: AuthenticatedContext, body: CreateExpenseDto) {
+    await this.assertBusinessScope(user, body.businessProfileId);
     return this.prisma.businessExpense.create({ data: body });
   }
 
-  async getPnl(id: number) {
+  async getPnl(user: AuthenticatedContext, id: number) {
+    await this.assertBusinessScope(user, id);
     const [sales, expenses] = await Promise.all([
       this.prisma.sale.findMany({ where: { businessProfileId: id } }),
       this.prisma.businessExpense.findMany({ where: { businessProfileId: id } }),

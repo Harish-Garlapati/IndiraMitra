@@ -39,9 +39,13 @@ export class TrainingController {
     return this.trainingService.enroll(user, body);
   }
 
-  @RequirePermissions('training:read')
+  @RequirePermissions('training:manage')
   @Post('assessments')
-  async submitAssessment(@Body(new ZodValidationPipe(assessSchema)) body: AssessDto) {
-    return this.trainingService.submitAssessment(body);
+  @ApiOperation({ summary: 'Record assessment score and issue completion certificate (Authorized trainer/admin only)' })
+  async submitAssessment(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(assessSchema)) body: AssessDto,
+  ) {
+    return this.trainingService.submitAssessment(user, body);
   }
 }

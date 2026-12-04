@@ -51,8 +51,8 @@ export class FieldOperationsController {
 
   @RequirePermissions('field:read')
   @Get('conflicts')
-  async conflicts() {
-    return this.fieldOperationsService.listConflicts();
+  async conflicts(@CurrentUser() user: AuthenticatedContext) {
+    return this.fieldOperationsService.listConflicts(user);
   }
 
   @RequirePermissions('field:manage')

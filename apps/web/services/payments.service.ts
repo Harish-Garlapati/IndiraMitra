@@ -21,8 +21,11 @@ export const paymentsService = {
     }),
 
   simulateWebhook: (payload: SandboxWebhookPayload) =>
-    apiFetch<{ matched: boolean; payment?: PaymentRecordItem }>('/payments/webhook', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    apiFetch<{ matched: boolean; payment?: PaymentRecordItem }>(
+      '/payments/sandbox/simulate-webhook',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
 };

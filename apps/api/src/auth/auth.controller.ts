@@ -61,7 +61,13 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedContext,
     @Req() req: Request & { requestId?: string },
   ) {
-    return this.authService.logout(body.refreshToken, user.userId, user.username, req.requestId);
+    return this.authService.logout(
+      body.refreshToken,
+      user.userId,
+      user.username,
+      req.requestId,
+      user.familyId,
+    );
   }
 
   @ApiBearerAuth()

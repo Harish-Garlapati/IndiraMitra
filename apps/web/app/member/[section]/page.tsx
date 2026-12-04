@@ -15,9 +15,14 @@ const VALID_SECTIONS: MemberSection[] = [
   'profile',
 ];
 
-export default function MemberSectionPage({ params }: { params: { section: string } }) {
-  if (!VALID_SECTIONS.includes(params.section as MemberSection)) {
+export default async function MemberSectionPage({
+  params,
+}: {
+  params: Promise<{ section: string }>;
+}) {
+  const { section } = await params;
+  if (!VALID_SECTIONS.includes(section as MemberSection)) {
     notFound();
   }
-  return <MemberPortal section={params.section as MemberSection} />;
+  return <MemberPortal section={section as MemberSection} />;
 }

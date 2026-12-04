@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Headers, Post, Query, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Post,
+  Query,
+  RawBodyRequest,
+  Req,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { z } from 'zod';
@@ -56,12 +66,39 @@ export class PaymentsController {
 
   @Public()
   @Post('payments/webhook')
-  @ApiOperation({ summary: 'Process simulated payment provider webhook with duplicate rejection' })
+  @ApiOperation({
+    summary:
+      'Process signed payment provider webhook with mandatory raw-body HMAC-SHA256, anti-replay timestamp, and state-transition guards',
+  })
   async webhook(
     @Body(new ZodValidationPipe(webhookSchema)) body: z.infer<typeof webhookSchema>,
-    @Headers('x-webhook-signature') signature?: string,
-    @Req() req?: Request & { requestId?: string },
+    @Headers('x-webhook-signature') signature: string | undefined,
+    @Headers('x-webhook-timestamp') timestamp: string | undefined,
+    @Req() req: RawBodyRequest<Request> & { requestId?: string },
   ) {
-    return this.paymentsService.handleWebhook(body, signature, req?.requestId);
+    if (!Buffer.isBuffer(req.rawBody)) {
+      throw new BadRequestException('Raw request body buffer is required for webhook signature verification');
+    }
+    return this.paymentsService.handleSignedWebhook(
+      body,
+      req.rawBody,
+      signature,
+      timestamp,
+      req.requestId,
+    );
+  }
+
+  @ApiBearerAuth()
+  @RequirePermissions('payment:reconcile')
+  @Post('payments/sandbox/simulate-webhook')
+  @ApiOperation({
+    summary: 'Authorized admin/finance sandbox webhook trigger (server-signed, disabled in live mode)',
+  })
+  async simulateSandboxWebhook(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(webhookSchema)) body: z.infer<typeof webhookSchema>,
+    @Req() req: Request & { requestId?: string },
+  ) {
+    return this.paymentsService.simulateAuthorizedSandboxWebhook(user, body, req.requestId);
   }
 }

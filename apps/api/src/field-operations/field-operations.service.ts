@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import { offlineSyncEventSchema } from '@sakhisetu/validation';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
 import { SavingsService } from '../savings/savings.service';
 
 export const visitSchema = z.object({
@@ -33,10 +33,11 @@ export class FieldOperationsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly savingsService: SavingsService,
+    private readonly geoScope: GeographyScopeService,
   ) {}
 
   async getDashboard(user: AuthenticatedContext) {
-    const foWhere = user.fieldOfficerId ? { id: user.fieldOfficerId } : undefined;
+    const foWhere = this.geoScope.buildFieldOfficerWhere(user);
     const officers = await this.prisma.fieldOfficer.findMany({
       where: foWhere,
       include: {
@@ -55,8 +56,16 @@ export class FieldOperationsService {
             },
           },
         },
-        visits: { orderBy: { visitDate: 'desc' }, take: 20, include: { shg: { select: { name: true, groupCode: true } } } },
-        inspections: { orderBy: { inspectionDate: 'desc' }, take: 10, include: { shg: { select: { name: true } } } },
+        visits: {
+          orderBy: { visitDate: 'desc' },
+          take: 20,
+          include: { shg: { select: { name: true, groupCode: true } } },
+        },
+        inspections: {
+          orderBy: { inspectionDate: 'desc' },
+          take: 10,
+          include: { shg: { select: { name: true } } },
+        },
         tasks: { orderBy: { dueDate: 'asc' } },
         syncEvents: {
           orderBy: { createdAt: 'desc' },
@@ -67,9 +76,16 @@ export class FieldOperationsService {
     });
 
     const openConflicts = await this.prisma.syncConflict.findMany({
-      where: { resolutionStatus: 'OPEN' },
+      where: {
+        resolutionStatus: 'OPEN',
+        ...(this.geoScope.hasStatewideAccess(user)
+          ? {}
+          : { offlineSyncEvent: { fieldOfficer: foWhere } }),
+      },
       include: {
-        offlineSyncEvent: { include: { fieldOfficer: { include: { user: { select: { fullName: true } } } } } },
+        offlineSyncEvent: {
+          include: { fieldOfficer: { include: { user: { select: { fullName: true } } } } },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -78,10 +94,23 @@ export class FieldOperationsService {
   }
 
   async logVisit(user: AuthenticatedContext, body: CreateVisitDto) {
-    const fo = await this.prisma.fieldOfficer.findFirst({
-      where: user.fieldOfficerId ? { id: user.fieldOfficerId } : undefined,
+    if (!user.fieldOfficerId) {
+      throw new ForbiddenException('Authenticated user does not have an assigned Field Officer profile');
+    }
+    const fo = await this.prisma.fieldOfficer.findUnique({
+      where: { id: user.fieldOfficerId },
+      select: { id: true },
     });
     if (!fo) throw new NotFoundException('Field officer profile not found');
+
+    const scopeWhere = this.geoScope.buildShgWhere(user);
+    const scopedShg = await this.prisma.shg.findFirst({
+      where: { AND: [scopeWhere, { id: body.shgId }] },
+      select: { id: true },
+    });
+    if (!scopedShg) {
+      throw new ForbiddenException('Target SHG is outside your authorized geographic scope');
+    }
 
     return this.prisma.fieldVisit.create({
       data: {
@@ -98,11 +127,16 @@ export class FieldOperationsService {
   }
 
   async syncOfflineEvents(user: AuthenticatedContext, body: SyncBatchDto, requestId?: string) {
-    const fo = await this.prisma.fieldOfficer.findFirst({
-      where: user.fieldOfficerId ? { id: user.fieldOfficerId } : undefined,
+    if (!user.fieldOfficerId) {
+      throw new ForbiddenException('Authenticated user does not have an assigned Field Officer profile for sync');
+    }
+    const fo = await this.prisma.fieldOfficer.findUnique({
+      where: { id: user.fieldOfficerId },
+      select: { id: true },
     });
     if (!fo) throw new NotFoundException('Field officer profile required for offline sync');
 
+    const scopeWhere = this.geoScope.buildShgWhere(user);
     const results: {
       clientEventUuid: string;
       status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT';
@@ -146,7 +180,10 @@ export class FieldOperationsService {
             data: {
               offlineSyncEventId: rec.id,
               conflictReason: `Transaction reference ${p.transactionReference} already posted on server.`,
-              serverSnapshot: { existingTxNumber: dupRef.transactionNumber, amount: dupRef.amount.toString() },
+              serverSnapshot: {
+                existingTxNumber: dupRef.transactionNumber,
+                amount: dupRef.amount.toString(),
+              },
               resolutionStatus: 'OPEN',
             },
           });
@@ -174,6 +211,13 @@ export class FieldOperationsService {
         );
       } else if (ev.eventType === 'FIELD_VISIT') {
         const p = ev.payload as { shgId: number; purpose: string; notes?: string };
+        const visitShg = await this.prisma.shg.findFirst({
+          where: { AND: [scopeWhere, { id: Number(p.shgId) }] },
+          select: { id: true },
+        });
+        if (!visitShg) {
+          throw new ForbiddenException('Offline visit SHG is outside your authorized geographic scope');
+        }
         await this.prisma.fieldVisit.create({
           data: {
             fieldOfficerId: fo.id,
@@ -215,14 +259,30 @@ export class FieldOperationsService {
     return { processed: results.length, results };
   }
 
-  async listConflicts() {
+  async listConflicts(user: AuthenticatedContext) {
+    const foWhere = this.geoScope.buildFieldOfficerWhere(user);
     return this.prisma.syncConflict.findMany({
+      where: this.geoScope.hasStatewideAccess(user)
+        ? undefined
+        : { offlineSyncEvent: { fieldOfficer: foWhere } },
       include: { offlineSyncEvent: true },
       orderBy: { createdAt: 'desc' },
     });
   }
 
   async resolveConflict(user: AuthenticatedContext, id: number, body: ResolveConflictDto) {
+    const foWhere = this.geoScope.buildFieldOfficerWhere(user);
+    const existing = await this.prisma.syncConflict.findFirst({
+      where: {
+        id,
+        ...(this.geoScope.hasStatewideAccess(user) ? {} : { offlineSyncEvent: { fieldOfficer: foWhere } }),
+      },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Sync conflict not found within your scope');
+    }
+
     return this.prisma.$transaction(async (tx) => {
       const conflict = await tx.syncConflict.update({
         where: { id },

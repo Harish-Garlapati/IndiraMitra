@@ -1,8 +1,34 @@
+import { ForbiddenException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../database/prisma.service';
 import { CryptoService } from '../common/services/crypto.service';
+import { AuthenticatedContext } from '../common/services/geography-scope.service';
 
 describe('UsersService', () => {
+  const superAdminActor: AuthenticatedContext = {
+    userId: 1,
+    publicId: 'u-1',
+    username: 'superadmin',
+    fullName: 'Super Admin',
+    roles: ['SUPER_ADMIN'],
+    permissions: ['user:manage', 'user:read'],
+    scopes: [{ scopeLevel: 'STATE', stateId: 1 }],
+  };
+
+  it('prevents non-SUPER_ADMIN actors from creating SUPER_ADMIN users', async () => {
+    const service = new UsersService({} as PrismaService, {} as CryptoService);
+    const nonSuperActor: AuthenticatedContext = { ...superAdminActor, roles: ['HR_ADMIN'] };
+
+    await expect(
+      service.createUser(nonSuperActor, {
+        username: 'rogue_admin',
+        fullName: 'Rogue',
+        password: 'StrongPassword123!',
+        roleCode: 'SUPER_ADMIN',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
   it('hashes password and assigns role and geographic scope inside transaction', async () => {
     const txMock = {
       user: {
@@ -24,7 +50,7 @@ describe('UsersService', () => {
     const crypto = { hashPassword: jest.fn().mockResolvedValue('$argon2id$hashed') } as unknown as CryptoService;
 
     const service = new UsersService(prisma, crypto);
-    const created = await service.createUser({
+    const created = await service.createUser(superAdminActor, {
       username: 'new_mandal_admin',
       fullName: 'New Mandal Admin',
       password: 'StrongPassword123!',

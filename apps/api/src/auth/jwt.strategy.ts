@@ -28,22 +28,46 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload): Promise<AuthenticatedContext | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: {
-        userRoles: {
-          include: {
-            role: {
-              include: { rolePermissions: { include: { permission: true } } },
+    if (!payload.familyId) {
+      return null;
+    }
+
+    const now = new Date();
+    const [user, activeSession, activeRefreshToken] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: payload.sub },
+        include: {
+          userRoles: {
+            include: {
+              role: {
+                include: { rolePermissions: { include: { permission: true } } },
+              },
             },
           },
+          geographicScopes: true,
+          fieldOfficer: true,
         },
-        geographicScopes: true,
-        fieldOfficer: true,
-      },
-    });
+      }),
+      this.prisma.loginSession.findFirst({
+        where: {
+          userId: payload.sub,
+          familyId: payload.familyId,
+          endedAt: null,
+        },
+        select: { id: true },
+      }),
+      this.prisma.refreshToken.findFirst({
+        where: {
+          userId: payload.sub,
+          familyId: payload.familyId,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        select: { id: true },
+      }),
+    ]);
 
-    if (!user || !user.isActive || user.deletedAt) {
+    if (!user || !user.isActive || user.deletedAt || !activeSession || !activeRefreshToken) {
       return null;
     }
 
@@ -76,6 +100,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       scopes,
       memberId: user.memberId,
       fieldOfficerId: user.fieldOfficer?.id ?? null,
+      familyId: payload.familyId,
     };
   }
 }

@@ -15,8 +15,8 @@ export class ApprovalsController {
   @RequirePermissions('approval:read')
   @Get()
   @ApiOperation({ summary: 'List maker-checker approval requests and action history' })
-  async list(@Query('status') status?: string) {
-    return this.approvalsService.list(status);
+  async list(@CurrentUser() user: AuthenticatedContext, @Query('status') status?: string) {
+    return this.approvalsService.list(user, status);
   }
 
   @RequirePermissions('approval:act')

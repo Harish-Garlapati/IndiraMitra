@@ -3,6 +3,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CryptoService } from './crypto.service';
 
+const IDEMPOTENCY_PROCESSING_CODE = 102;
+const POLL_MAX_ATTEMPTS = 30;
+const POLL_INTERVAL_MS = 80;
+
 @Injectable()
 export class IdempotencyService {
   constructor(
@@ -17,21 +21,15 @@ export class IdempotencyService {
     handler: () => Promise<T>,
   ): Promise<{ replayed: boolean; data: T }> {
     const requestHash = this.crypto.sha256Hex(JSON.stringify(payload));
-    const existing = await this.prisma.idempotencyRecord.findUnique({
-      where: { idempotencyKey },
+    const now = new Date();
+
+    // Purge expired record for this key before attempting atomic claim
+    await this.prisma.idempotencyRecord.deleteMany({
+      where: { idempotencyKey, expiresAt: { lt: now } },
     });
 
-    if (existing) {
-      if (existing.endpoint !== endpoint || existing.requestHash !== requestHash) {
-        throw new ConflictException(
-          'Idempotency key already used with a different endpoint or payload',
-        );
-      }
-      return { replayed: true, data: existing.responseBody as T };
-    }
-
-    const result = await handler();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    let claimed = false;
 
     try {
       await this.prisma.idempotencyRecord.create({
@@ -39,25 +37,61 @@ export class IdempotencyService {
           idempotencyKey,
           endpoint,
           requestHash,
-          responseCode: 201,
-          responseBody: result as Prisma.InputJsonValue,
+          responseCode: IDEMPOTENCY_PROCESSING_CODE,
+          responseBody: { processing: true } as Prisma.InputJsonValue,
           expiresAt,
         },
       });
+      claimed = true;
     } catch (err: unknown) {
-      // Concurrency protection: if two simultaneous requests raced with same key
-      const again = await this.prisma.idempotencyRecord.findUnique({
-        where: { idempotencyKey },
-      });
-      if (again) {
-        if (again.requestHash !== requestHash) {
-          throw new ConflictException('Concurrent idempotency payload mismatch');
-        }
-        return { replayed: true, data: again.responseBody as T };
+      if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') {
+        throw err;
       }
-      throw err;
     }
 
-    return { replayed: false, data: result };
+    if (claimed) {
+      try {
+        const result = await handler();
+        await this.prisma.idempotencyRecord.update({
+          where: { idempotencyKey },
+          data: {
+            responseCode: 201,
+            responseBody: result as Prisma.InputJsonValue,
+          },
+        });
+        return { replayed: false, data: result };
+      } catch (err) {
+        await this.prisma.idempotencyRecord
+          .deleteMany({
+            where: { idempotencyKey, responseCode: IDEMPOTENCY_PROCESSING_CODE },
+          })
+          .catch(() => undefined);
+        throw err;
+      }
+    }
+
+    // Another execution already owns or completed this idempotencyKey
+    for (let attempt = 0; attempt < POLL_MAX_ATTEMPTS; attempt++) {
+      const existing = await this.prisma.idempotencyRecord.findUnique({
+        where: { idempotencyKey },
+      });
+
+      if (!existing) {
+        throw new ConflictException(
+          'Concurrent idempotent request aborted cleanly; please retry with a fresh attempt',
+        );
+      }
+      if (existing.endpoint !== endpoint || existing.requestHash !== requestHash) {
+        throw new ConflictException(
+          'Idempotency key already used with a different endpoint or payload',
+        );
+      }
+      if (existing.responseCode !== IDEMPOTENCY_PROCESSING_CODE) {
+        return { replayed: true, data: existing.responseBody as T };
+      }
+      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+    }
+
+    throw new ConflictException('Concurrent request with this idempotencyKey is currently in progress');
   }
 }

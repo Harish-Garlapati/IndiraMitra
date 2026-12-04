@@ -117,8 +117,13 @@ const SECTION_COMPONENTS = {
   ),
 } as const;
 
-export default function AdminSectionPage({ params }: { params: { section: string } }) {
-  const Component = SECTION_COMPONENTS[params.section as keyof typeof SECTION_COMPONENTS];
+export default async function AdminSectionPage({
+  params,
+}: {
+  params: Promise<{ section: string }>;
+}) {
+  const { section } = await params;
+  const Component = SECTION_COMPONENTS[section as keyof typeof SECTION_COMPONENTS];
   if (!Component) {
     notFound();
   }
