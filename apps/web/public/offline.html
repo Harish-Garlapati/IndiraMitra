@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#065f46" />
+    <title>SakhiSetu — Offline</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f7f8f7;
+        color: #101828;
+        font-family: system-ui, -apple-system, 'Noto Sans Telugu', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: #ffffff;
+        border: 1px solid #e4e7ec;
+        border-radius: 16px;
+        padding: 28px 24px;
+        text-align: center;
+        box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+      }
+      .badge {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #ecfdf5;
+        color: #065f46;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #475467;
+      }
+      .te {
+        font-size: 13px;
+        color: #065f46;
+        background: #f4f6f5;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 14px 0 20px;
+      }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: none;
+        border-radius: 10px;
+        background: #065f46;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active {
+        transform: scale(0.99);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="badge">SakhiSetu Member App</div>
+      <h1>You are currently offline</h1>
+      <p>
+        Please reconnect to mobile data or Wi-Fi to load your latest verified savings, loan
+        schedule, and SHG updates. Financial transactions cannot be posted offline.
+      </p>
+      <div class="te">
+        ప్రస్తుతం ఇంటర్నెట్ కనెక్షన్ లేదు. మీ తాజా పొదుపు మరియు రుణ వివరాల కోసం దయచేసి మళ్లీ కనెక్ట్ చేయండి.
+      </div>
+      <button type="button" onclick="window.location.reload()">Try Again / మళ్లీ ప్రయత్నించండి</button>
+    </main>
+  </body>
+</html>

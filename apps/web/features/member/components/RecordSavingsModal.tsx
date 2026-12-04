@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { useI18n } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/form-controls';
@@ -20,6 +21,7 @@ export function RecordSavingsModal({
   onSubmit: (b: SavingsCollectionDto) => void;
   loading: boolean;
 }) {
+  const { lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(defaultAmount);
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'BANK_TRANSFER'>('CASH');
@@ -28,8 +30,8 @@ export function RecordSavingsModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="h-3.5 w-3.5" /> Add Savings
+        <Button size="sm" className="min-h-[40px] rounded-xl">
+          <Plus className="h-4 w-4" /> {lang === 'te' ? 'పొదుపు జమ' : 'Add Savings'}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -54,11 +56,17 @@ export function RecordSavingsModal({
         >
           <div>
             <Label required>Amount (INR)</Label>
-            <Input value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <Input
+              className="h-11"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
+            />
           </div>
           <div>
             <Label>Payment Method</Label>
             <Select
+              className="h-11"
               value={paymentMethod}
               onChange={(e) =>
                 setPaymentMethod(e.target.value as 'CASH' | 'UPI' | 'BANK_TRANSFER')
@@ -71,9 +79,9 @@ export function RecordSavingsModal({
           </div>
           <div>
             <Label required>Unique Reference Number</Label>
-            <Input value={ref} onChange={(e) => setRef(e.target.value)} required />
+            <Input className="h-11" value={ref} onChange={(e) => setRef(e.target.value)} required />
           </div>
-          <Button type="submit" className="w-full" loading={loading}>
+          <Button type="submit" className="min-h-[48px] w-full rounded-xl" loading={loading}>
             Post to Savings Ledger
           </Button>
         </form>

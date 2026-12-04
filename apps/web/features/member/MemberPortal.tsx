@@ -10,6 +10,7 @@ export type MemberSection =
   | 'home'
   | 'shg'
   | 'savings'
+  | 'services'
   | 'loans'
   | 'payments'
   | 'meetings'
@@ -28,6 +29,10 @@ const HomeSection = dynamic(
 );
 const ShgSection = dynamic(
   () => import('./sections/ShgSection').then((m) => m.ShgSection),
+  { loading },
+);
+const ServicesSection = dynamic(
+  () => import('./sections/ServicesSection').then((m) => m.ServicesSection),
   { loading },
 );
 const SavingsSection = dynamic(
@@ -77,6 +82,8 @@ function renderMemberSection(section: MemberSection, data: MemberDashboardPayloa
       return <HomeSection data={data} />;
     case 'shg':
       return <ShgSection data={data} />;
+    case 'services':
+      return <ServicesSection data={data} />;
     case 'savings':
       return <SavingsSection data={data} />;
     case 'loans':

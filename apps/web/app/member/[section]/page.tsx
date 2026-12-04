@@ -4,6 +4,7 @@ import { MemberPortal, type MemberSection } from '@/features/member/MemberPortal
 const VALID_SECTIONS: MemberSection[] = [
   'shg',
   'savings',
+  'services',
   'loans',
   'payments',
   'meetings',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { LanguageCode } from '@sakhisetu/shared-types';
 
 const TRANSLATIONS: Record<string, { en: string; te: string }> = {
@@ -9,6 +9,10 @@ const TRANSLATIONS: Record<string, { en: string; te: string }> = {
   'demo.banner': {
     en: 'Independent Implementation Prototype — Synthetic Demo Dataset. Not an official Govt of Telangana / LokOS / SERP / MEPMA portal.',
     te: 'స్వతంత్ర నమూనా వేదిక — కల్పిత డెమో డేటా మాత్రమే. ఇది అధికారిక తెలంగాణ ప్రభుత్వం / LokOS / SERP / MEPMA పోర్టల్ కాదు.',
+  },
+  'demo.bannerCompact': {
+    en: 'Demo Prototype • Masked Privacy Protected Data',
+    te: 'డెమో వేదిక • గోప్యత రక్షిత నమూనా డేటా',
   },
   'nav.overview': { en: 'Overview Dashboard', te: 'సమీక్ష డాష్‌బోర్డ్' },
   'nav.geography': { en: 'Geographical Management', te: 'భౌగోళిక నిర్వహణ' },
@@ -36,6 +40,7 @@ const TRANSLATIONS: Record<string, { en: string; te: string }> = {
   'member.home': { en: 'Home', te: 'హోమ్' },
   'member.myShg': { en: 'My SHG', te: 'నా సంఘం' },
   'member.savings': { en: 'Savings', te: 'పొదుపు' },
+  'member.services': { en: 'Services', te: 'సేవలు' },
   'member.loans': { en: 'Loans', te: 'రుణాలు' },
   'member.payments': { en: 'Payments', te: 'చెల్లింపులు' },
   'member.meetings': { en: 'Meetings', te: 'సమావేశాలు' },
@@ -45,12 +50,60 @@ const TRANSLATIONS: Record<string, { en: string; te: string }> = {
   'member.grievances': { en: 'Grievances', te: 'ఫిర్యాదులు' },
   'member.notifications': { en: 'Notifications', te: 'సూచనలు' },
   'member.profile': { en: 'Profile', te: 'ప్రొఫైల్' },
+  'member.greeting': { en: 'Namaskaram, Welcome', te: 'నమస్కారం, స్వాగతం' },
+  'member.portalLabel': { en: 'Member App', te: 'సభ్యురాలి యాప్' },
+  'member.savingsOverview': { en: 'Accumulated Savings', te: 'మొత్తం పొదుపు' },
+  'member.verifiedBalance': { en: 'Verified Ledger Balance', te: 'ధృవీకరించబడిన నిల్వ' },
+  'member.pendingBalance': { en: 'Pending Verification', te: 'ధృవీకరణ పెండింగ్' },
+  'member.monthlyContribution': { en: 'Monthly Contribution', te: 'నెలవారీ పొదుపు' },
+  'member.monthlyTarget': { en: 'Monthly Target', te: 'నెలవారీ లక్ష్యం' },
+  'member.loanOverview': { en: 'Loan Overview', te: 'రుణ వివరాలు' },
+  'member.outstandingPrincipal': { en: 'Outstanding Principal', te: 'బాకీ అసలు' },
+  'member.nextEmi': { en: 'Next EMI Due', te: 'తదుపరి ఈఎంఐ' },
+  'member.noEmiDue': { en: 'No EMI Due', te: 'ఈఎంఐ బాకీ లేదు' },
+  'member.repaymentProgress': { en: 'Repayment Progress', te: 'రుణ చెల్లింపు పురోగతి' },
+  'member.quickActions': { en: 'Quick Actions', te: 'త్వరిత సేవలు' },
+  'member.viewSavings': { en: 'View Savings', te: 'పొదుపు చూడండి' },
+  'member.viewLoans': { en: 'View Loans', te: 'రుణాలు చూడండి' },
+  'member.viewPayments': { en: 'View Payments', te: 'చెల్లింపులు చూడండి' },
+  'member.viewMeetings': { en: 'View Meetings', te: 'సమావేశాలు చూడండి' },
+  'member.recentActivity': { en: 'Recent Activity', te: 'ఇటీవలి లావాదేవీలు' },
+  'member.shgSummary': { en: 'My SHG Group', te: 'నా సంఘం వివరాలు' },
+  'member.meetingSchedule': { en: 'Meeting Schedule', te: 'సమావేశ షెడ్యూల్' },
+  'member.passbookTitle': { en: 'Digital Savings Passbook', te: 'డిజిటల్ పొదుపు పాస్‌బుక్' },
+  'member.ledgerReadOnly': {
+    en: 'Verified ledger entries are immutable and protected from member edits.',
+    te: 'ధృవీకరించబడిన పొదుపు ఎంట్రీలు సురక్షితమైనవి మరియు మార్చబడవు.',
+  },
+  'member.txHistory': { en: 'Transaction History', te: 'లావాదేవీల చరిత్ర' },
+  'member.txDetails': { en: 'Transaction Receipt Details', te: 'లావాదేవీ రసీదు వివరాలు' },
+  'member.loansTitle': { en: 'Loans & EMI Repayment Schedule', te: 'రుణాలు & ఈఎంఐ షెడ్యూల్' },
+  'member.emiSchedule': { en: 'EMI Schedule & History', te: 'ఈఎంఐ షెడ్యూల్ & చరిత్ర' },
+  'member.loanApps': { en: 'Submitted Loan Applications', te: 'సమర్పించిన రుణ దరఖాస్తులు' },
+  'member.profileTitle': { en: 'Member Profile & Privacy Controls', te: 'సభ్యురాలి ప్రొఫైల్ & గోప్యత' },
+  'member.maskedPhone': { en: 'Phone (Masked)', te: 'ఫోన్ నంబర్ (మాస్క్ చేయబడింది)' },
+  'member.maskedBank': { en: 'Linked Bank Account (Masked)', te: 'బ్యాంక్ ఖాతా (మాస్క్ చేయబడింది)' },
+  'member.dpdpConsent': { en: 'DPDP Privacy Consents', te: 'డిపిడిపి గోప్యత అనుమతులు' },
+  'member.languagePref': { en: 'App Language', te: 'యాప్ భాష' },
+  'member.servicesTitle': { en: 'Member Services & Directory', te: 'సభ్యుల సేవలు' },
+  'member.servicesDesc': {
+    en: 'Access loans, digital payments, group meetings, welfare schemes, livelihoods, training, and support.',
+    te: 'రుణాలు, చెల్లింపులు, సమావేశాలు, ప్రభుత్వ పథకాలు, వ్యాపారం, శిక్షణ మరియు ఫిర్యాదుల సేవలు.',
+  },
+  'member.installApp': { en: 'Install Member App', te: 'యాప్‌ను ఇన్‌స్టాల్ చేయండి' },
   'common.logout': { en: 'Sign out', te: 'లాగ్ అవుట్' },
   'common.loading': { en: 'Loading data...', te: 'డేటా లోడ్ అవుతోంది...' },
   'common.save': { en: 'Save', te: 'సేవ్ చేయండి' },
   'common.submit': { en: 'Submit', te: 'సమర్పించండి' },
+  'common.back': { en: 'Back', te: 'వెనుకకు' },
+  'common.retry': { en: 'Retry', te: 'మళ్లీ ప్రయత్నించండి' },
+  'common.viewAll': { en: 'View all', te: 'అన్నీ చూడండి' },
   'common.offline': { en: 'Offline Mode', te: 'ఆఫ్‌లైన్ మోడ్' },
-  'common.online': { en: 'Online Connected', te: 'ఆన్‌లైన్ కనెక్ట్ చేయబడింది' },
+  'common.online': { en: 'Online', te: 'ఆన్‌లైన్' },
+  'common.offlineNotice': {
+    en: 'You are offline. Viewing last cached screens only; new financial postings require internet connectivity.',
+    te: 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. కొత్త ఆర్థిక లావాదేవీలకు ఇంటర్నెట్ కనెక్షన్ అవసరం.',
+  },
 };
 
 interface I18nContextValue {
@@ -73,6 +126,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     }
     return 'en';
   });
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   const setLang = (next: LanguageCode) => {
     setLangState(next);

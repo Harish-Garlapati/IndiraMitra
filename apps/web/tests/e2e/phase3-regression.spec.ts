@@ -21,7 +21,8 @@ const ADMIN_SECTION_ASSERTIONS: { path: string; heading: RegExp }[] = [
 ];
 
 const MEMBER_SECTION_ASSERTIONS: { path: string; heading: RegExp }[] = [
-  { path: '/member/shg', heading: /SHG/i },
+  { path: '/member/shg', heading: /SHG|Sangham/i },
+  { path: '/member/services', heading: /Services/i },
   { path: '/member/loans', heading: /Loan/i },
   { path: '/member/payments', heading: /Payment/i },
   { path: '/member/meetings', heading: /Meeting/i },

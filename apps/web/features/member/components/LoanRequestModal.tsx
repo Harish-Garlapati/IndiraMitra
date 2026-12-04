@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
+import { useI18n } from '@/hooks';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { Input, Label, Select } from '@/components/ui/form-controls';
@@ -18,6 +19,7 @@ export function LoanRequestModal({
   onSubmit: (b: LoanApplicationRequestDto) => void;
   loading: boolean;
 }) {
+  const { lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [lenderCategory, setLenderCategory] = useState<
     'INTERNAL_SHG' | 'BANK_LINKED' | 'STREE_NIDHI'
@@ -31,8 +33,8 @@ export function LoanRequestModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm">
-          <Plus className="h-3.5 w-3.5" /> Apply for Loan
+        <Button size="sm" className="min-h-[42px] rounded-xl">
+          <Plus className="h-4 w-4" /> {lang === 'te' ? 'రుణ దరఖాస్తు' : 'Apply for Loan'}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -61,6 +63,7 @@ export function LoanRequestModal({
           <div>
             <Label>Lender Category</Label>
             <Select
+              className="h-11"
               value={lenderCategory}
               onChange={(e) =>
                 setLenderCategory(
@@ -75,25 +78,37 @@ export function LoanRequestModal({
           </div>
           <div>
             <Label required>Lender Name</Label>
-            <Input value={lenderName} onChange={(e) => setLenderName(e.target.value)} required />
+            <Input
+              className="h-11"
+              value={lenderName}
+              onChange={(e) => setLenderName(e.target.value)}
+              required
+            />
           </div>
           <div>
             <Label required>Livelihood Purpose</Label>
             <Input
+              className="h-11"
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
               placeholder="e.g. Tailoring machine"
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label required>Requested Principal (INR)</Label>
-              <Input value={principal} onChange={(e) => setPrincipal(e.target.value)} required />
+              <Input
+                className="h-11"
+                value={principal}
+                onChange={(e) => setPrincipal(e.target.value)}
+                required
+              />
             </div>
             <div>
               <Label required>Tenure (Months)</Label>
               <Input
+                className="h-11"
                 type="number"
                 value={tenureMonths}
                 onChange={(e) => setTenureMonths(e.target.value)}
@@ -103,9 +118,14 @@ export function LoanRequestModal({
           </div>
           <div>
             <Label required>SHG Group Resolution Ref</Label>
-            <Input value={resRef} onChange={(e) => setResRef(e.target.value)} required />
+            <Input
+              className="h-11"
+              value={resRef}
+              onChange={(e) => setResRef(e.target.value)}
+              required
+            />
           </div>
-          <Button type="submit" className="w-full" loading={loading}>
+          <Button type="submit" className="min-h-[48px] w-full rounded-xl" loading={loading}>
             Submit Application
           </Button>
         </form>

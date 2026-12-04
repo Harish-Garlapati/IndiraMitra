@@ -24,15 +24,29 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'SakhiSetu — SHG Digital Governance & Financial Management Platform',
   description:
-    'Independent SHG digital governance, financial ledger, loan monitoring, and field operations prototype.',
+    'Independent SHG digital governance, financial ledger, loan monitoring, and member mobile PWA prototype.',
   manifest: '/manifest.json',
-  icons: { icon: '/icon.svg', apple: '/icon.svg' },
+  applicationName: 'SakhiSetu',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'SakhiSetu',
+  },
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: '#065f46',
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

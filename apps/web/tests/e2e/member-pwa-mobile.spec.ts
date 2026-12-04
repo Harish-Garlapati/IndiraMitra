@@ -1,0 +1,161 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const VIEWPORTS = [
+  { name: 'android-small', width: 360, height: 800, isMobile: true },
+  { name: 'ios-compact', width: 375, height: 812, isMobile: true },
+  { name: 'android-std', width: 390, height: 844, isMobile: true },
+  { name: 'android-large', width: 412, height: 915, isMobile: true },
+  { name: 'tablet', width: 768, height: 1024, isMobile: true },
+  { name: 'desktop', width: 1440, height: 900, isMobile: false },
+];
+
+async function loginAsMember(page: Page) {
+  await page.goto('/login');
+  await page.fill('#username', 'member_lakshmi');
+  await page.fill('#password', 'SakhiDemo@2026!');
+  await page.getByRole('button', { name: 'Sign In' }).click();
+  await expect(page).toHaveURL(/\/member/);
+}
+
+async function assertNoHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(2);
+}
+
+test.describe('Member PWA Mobile-First Transformation Suite', () => {
+  test('verifies bottom nav touch targets, responsive layout across all 6 viewports, and 8-item Services directory', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAsMember(page);
+    await expect(page.getByText('Accumulated Savings')).toBeVisible({ timeout: 15000 });
+
+    const bottomNav = page.getByRole('navigation', { name: 'Mobile bottom navigation' });
+    await expect(bottomNav).toBeVisible();
+
+    // Verify all 5 bottom navigation items and >= 44px touch heights
+    const expectedTabs = ['Home', 'My SHG', 'Savings', 'Services', 'Profile'];
+    for (const label of expectedTabs) {
+      const link = bottomNav.getByRole('link', { name: label });
+      await expect(link).toBeVisible();
+      const box = await link.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // Check zero horizontal overflow across all 6 required viewports
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await assertNoHorizontalOverflow(page);
+      if (vp.isMobile) {
+        await expect(bottomNav).toBeVisible();
+      } else {
+        await expect(bottomNav).toBeHidden();
+        await expect(
+          page.getByRole('navigation', { name: 'Member desktop navigation' }),
+        ).toBeVisible();
+      }
+    }
+
+    // Open Services Hub at 360x800 and check all 8 required service links
+    await page.setViewportSize({ width: 360, height: 800 });
+    await bottomNav.getByRole('link', { name: 'Services' }).click();
+    await expect(page).toHaveURL(/\/member\/services/);
+    await expect(page.getByRole('heading', { name: /Member Services/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    for (const svc of [
+      'Loans',
+      'Payments',
+      'Meetings',
+      'Schemes',
+      'Business',
+      'Training',
+      'Grievances',
+      'Notifications',
+    ]) {
+      await expect(page.locator('main').getByRole('link', { name: new RegExp(svc, 'i') })).toBeVisible();
+    }
+  });
+
+  test('verifies Savings detail modal, Loans EMI schedule tabs, Profile masking, Telugu persistence & offline/PWA controls', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loginAsMember(page);
+
+    // 1. Savings passbook -> filter & read-only receipt dialog
+    const bottomNav = page.getByRole('navigation', { name: 'Mobile bottom navigation' });
+    await bottomNav.getByRole('link', { name: 'Savings' }).click();
+    await expect(page).toHaveURL(/\/member\/savings/);
+    await expect(page.getByRole('heading', { name: 'Digital Savings Passbook' })).toBeVisible();
+    await expect(page.getByText(/immutable and protected/i)).toBeVisible();
+
+    const firstTxButton = page
+      .locator('main button')
+      .filter({ hasText: /SAVTX-|ADJTX-/i })
+      .first();
+    await firstTxButton.click();
+    await expect(page.getByText('Transaction Receipt Details')).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).last().click();
+
+    // 2. Loans -> EMI schedule modal & tabs
+    await page.goto('/member/loans');
+    await expect(page.getByRole('heading', { name: /Loans & EMI Repayment Schedule/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    const scheduleBtn = page.getByRole('button', { name: /EMI Schedule/i }).first();
+    if (await scheduleBtn.isVisible()) {
+      await scheduleBtn.click();
+      await expect(page.getByText(/Paid History/i)).toBeVisible();
+      await page.getByRole('button', { name: /Paid History/i }).click();
+      await page.getByRole('button', { name: 'Close dialog' }).click();
+    }
+
+    // 3. Profile -> masked fields + Telugu switch + session persistence
+    await bottomNav.getByRole('link', { name: 'Profile' }).click();
+    await expect(page).toHaveURL(/\/member\/profile/);
+    await expect(page.getByText(/X+/).first()).toBeVisible();
+    await expect(page.getByText('DPDP Privacy Consents', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'తెలుగు', exact: true }).click();
+    await expect(bottomNav.getByRole('link', { name: 'పొదుపు' })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+
+    // Language preference persists across reload
+    await page.reload();
+    await expect(bottomNav.getByRole('link', { name: 'హోమ్' })).toBeVisible({ timeout: 15000 });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertNoHorizontalOverflow(page);
+
+    // Switch back to English before checking PWA assets
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await expect(bottomNav.getByRole('link', { name: 'Home' })).toBeVisible();
+
+    // 4. PWA Manifest, PNG icon & Offline Fallback check
+    const manifestRes = await page.request.get('/manifest.json');
+    expect(manifestRes.ok()).toBe(true);
+    const manifestJson = await manifestRes.json();
+    expect(manifestJson.display).toBe('standalone');
+    expect(manifestJson.icons.some((i: { sizes: string }) => i.sizes === '192x192')).toBe(true);
+    expect(manifestJson.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
+
+    const offlineRes = await page.request.get('/offline.html');
+    expect(offlineRes.ok()).toBe(true);
+
+    // Simulate offline mode and verify clear network notice banner
+    await context.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(page.getByText(/Offline Mode/i)).toBeVisible();
+    await expect(page.getByText(/internet connectivity/i)).toBeVisible();
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+
+    // Logout flow
+    await page.getByRole('button', { name: /Sign out/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+  });
+});

@@ -1,114 +1,237 @@
 'use client';
 
-import React from 'react';
-import { useApplyLoan, useAuth, useLoanApplications, useLoans } from '@/hooks';
-import { formatCurrencyINR } from '@/lib/utils';
+import React, { useMemo } from 'react';
+import { AlertTriangle, Calendar, Landmark } from 'lucide-react';
+import { useApplyLoan, useI18n, useLoanApplications, useLoans, useOnlineStatus } from '@/hooks';
+import { formatCurrencyINR, formatDateShort } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
-import { EmptyState, LoadingState } from '@/components/ui/states';
-import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import type { MemberDashboardPayload } from '@/services';
 import { LoanRequestModal } from '../components/LoanRequestModal';
 import { LoanScheduleModal } from '../components/LoanScheduleModal';
+import {
+  computeLoanMetrics,
+  decimalToPaise,
+  paiseToRupeesString,
+} from '../lib/member-metrics';
 
 export function LoansSection({ data }: { data: MemberDashboardPayload }) {
-  const { hasPermission } = useAuth();
+  const { lang, t } = useI18n();
+  const online = useOnlineStatus();
   const { member, shg } = data;
   const loansQuery = useLoans();
   const loanAppsQuery = useLoanApplications();
   const loanAppMut = useApplyLoan();
 
+  const myLoans = useMemo(
+    () => (loansQuery.data || []).filter((l) => l.memberId === member.id),
+    [loansQuery.data, member.id],
+  );
+  const myApps = useMemo(
+    () => (loanAppsQuery.data || []).filter((a) => a.memberId === member.id),
+    [loanAppsQuery.data, member.id],
+  );
+  const portfolio = useMemo(() => computeLoanMetrics(myLoans), [myLoans]);
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Loans & EMI Repayment Schedule"
-        description="Principal, interest, and fees are accounted separately. SakhiSetu records SHG & partner-lender schedules without independently sanctioning credit."
-        actions={
-          shg?.id &&
-          member.id && (
-            <LoanRequestModal
-              shgId={shg.id}
-              memberId={member.id}
-              onSubmit={(body) => loanAppMut.mutate(body)}
-              loading={loanAppMut.isPending}
-            />
-          )
-        }
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-bold tracking-tight text-ink-primary sm:text-[24px]">
+            {t('member.loansTitle', 'Loans & EMI Repayment Schedule')}
+          </h1>
+          <p className="mt-0.5 text-[12.5px] text-ink-muted">
+            {lang === 'te'
+              ? 'అసలు, వడ్డీ మరియు ఈఎంఐ వాయిదాల పూర్తి వివరాలు.'
+              : 'Principal, interest, overdue alerts, and upcoming EMI installment schedules.'}
+          </p>
+        </div>
+
+        {shg?.id && member.id && online && (
+          <LoanRequestModal
+            shgId={shg.id}
+            memberId={member.id}
+            onSubmit={(body) => loanAppMut.mutate(body)}
+            loading={loanAppMut.isPending}
+          />
+        )}
+      </div>
+
+      {/* Portfolio Summary */}
+      <Card className="rounded-2xl border-emerald-800/15 bg-gradient-to-br from-brand-800 to-brand-700 text-white shadow-card">
+        <CardContent className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3">
+          <div>
+            <p className="text-[11.5px] text-emerald-100/85">{t('member.outstandingPrincipal')}</p>
+            <p className="mt-1 font-mono text-[22px] font-bold tabular-nums sm:text-[26px]">
+              {formatCurrencyINR(paiseToRupeesString(portfolio.outstandingPrincipalPaise))}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11.5px] text-emerald-100/85">
+              {lang === 'te' ? 'యాక్టివ్ రుణాలు' : 'Active Loans'}
+            </p>
+            <p className="mt-1 font-mono text-[22px] font-bold tabular-nums sm:text-[26px]">
+              {portfolio.activeLoans.length}
+            </p>
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <p className="text-[11.5px] text-emerald-100/85">{t('member.repaymentProgress')}</p>
+            <p className="mt-1 font-mono text-[22px] font-bold tabular-nums sm:text-[26px]">
+              {portfolio.repaymentProgressPct}%
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {portfolio.overdueLoans.length > 0 && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-[13px] font-medium text-rose-900">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">
+              {lang === 'te'
+                ? 'గడువు దాటిన రుణ ఖాతా గమనిక'
+                : `${portfolio.overdueLoans.length} Overdue Loan Account`}
+            </p>
+            <p className="mt-0.5 text-[12px] text-rose-800">
+              {lang === 'te'
+                ? 'దయచేసి తదుపరి వాయిదా చెల్లింపు వివరాలను షెడ్యూల్‌లో పరిశీలించండి.'
+                : 'Open the EMI schedule below to review pending overdue installments.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {loansQuery.isLoading ? (
         <LoadingState />
+      ) : loansQuery.isError ? (
+        <ErrorState
+          message={(loansQuery.error as Error)?.message || 'Failed to load loans'}
+          onRetry={() => loansQuery.refetch()}
+        />
       ) : (
         <div className="space-y-4">
-          {(loansQuery.data || [])
-            .filter((l) => l.memberId === member.id || hasPermission('loan:approve'))
-            .slice(0, 8)
-            .map((loan) => (
-              <Card key={loan.id}>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <span className="font-mono text-[14px]">{loan.loanNumber}</span>
-                        <StatusBadge status={loan.status} />
-                      </CardTitle>
-                      <CardDescription>
-                        {loan.lenderName} ({loan.lenderCategory.replace(/_/g, ' ')}) •{' '}
-                        {loan.loanApplication?.purpose}
-                      </CardDescription>
-                    </div>
-                    <LoanScheduleModal loanId={loan.id} loanNumber={loan.loanNumber} />
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-3 rounded-lg border border-line bg-surface-subtle p-4 text-[13px] sm:grid-cols-4">
-                    <div>
-                      <span className="text-ink-muted">Sanctioned Principal</span>
-                      <p className="mt-0.5 font-mono font-semibold text-ink-primary tabular-nums">
-                        {formatCurrencyINR(loan.sanctionedPrincipal)}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-ink-muted">Outstanding Principal</span>
-                      <p className="mt-0.5 font-mono font-semibold text-amber-800 tabular-nums">
-                        {formatCurrencyINR(loan.outstandingPrincipal)}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-ink-muted">Outstanding Interest</span>
-                      <p className="mt-0.5 font-mono font-semibold text-ink-primary tabular-nums">
-                        {formatCurrencyINR(loan.outstandingInterest)}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-ink-muted">Rate / Tenure</span>
-                      <p className="mt-0.5 font-semibold text-ink-primary">
-                        {loan.annualInterestRate}% p.a. • {loan.tenureMonths} mos
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          {myLoans.length === 0 ? (
+            <EmptyState
+              title={lang === 'te' ? 'రుణ ఖాతాలు లేవు' : 'No loan accounts found'}
+              description={
+                lang === 'te'
+                  ? 'మీ పేరు మీద ప్రస్తుతం రుణ ఖాతాలు లేవు.'
+                  : 'Submit a new loan request with group resolution when needed.'
+              }
+            />
+          ) : (
+            myLoans.map((loan) => {
+              const sanc = decimalToPaise(loan.sanctionedPrincipal);
+              const out = decimalToPaise(loan.outstandingPrincipal);
+              const repaid = sanc > out ? sanc - out : 0n;
+              const pct =
+                sanc > 0n
+                  ? Math.min(100, Math.round(Number((repaid * 10000n) / sanc) / 100))
+                  : 0;
+              const nextInst = loan.schedules?.[0]?.installments?.[0] || null;
 
-          <Card>
+              return (
+                <Card key={loan.id} className="rounded-2xl shadow-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <CardTitle className="flex flex-wrap items-center gap-2 text-[15px]">
+                          <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                          <span className="font-mono">{loan.loanNumber}</span>
+                          <StatusBadge status={loan.status} />
+                        </CardTitle>
+                        <CardDescription className="mt-1">
+                          {loan.lenderName} ({loan.lenderCategory.replace(/_/g, ' ')})
+                          {loan.loanApplication?.purpose
+                            ? ` • ${loan.loanApplication.purpose}`
+                            : ''}
+                        </CardDescription>
+                      </div>
+                      <LoanScheduleModal loanId={loan.id} loanNumber={loan.loanNumber} />
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="text-ink-muted">{t('member.repaymentProgress')}</span>
+                        <span className="font-mono font-semibold text-brand-800">{pct}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                        <div
+                          className="h-full rounded-full bg-brand-700"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-surface-subtle p-3.5 text-[12.5px] sm:grid-cols-4">
+                      <div>
+                        <span className="text-ink-muted">Sanctioned</span>
+                        <p className="mt-0.5 font-mono font-semibold text-ink-primary tabular-nums">
+                          {formatCurrencyINR(loan.sanctionedPrincipal)}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-ink-muted">{t('member.outstandingPrincipal')}</span>
+                        <p className="mt-0.5 font-mono font-semibold text-amber-800 tabular-nums">
+                          {formatCurrencyINR(loan.outstandingPrincipal)}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-ink-muted">Interest Due</span>
+                        <p className="mt-0.5 font-mono font-semibold text-ink-primary tabular-nums">
+                          {formatCurrencyINR(loan.outstandingInterest)}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-ink-muted">Rate / Tenure</span>
+                        <p className="mt-0.5 font-semibold text-ink-primary">
+                          {loan.annualInterestRate}% • {loan.tenureMonths}m
+                        </p>
+                      </div>
+                    </div>
+
+                    {nextInst && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/40 px-3.5 py-2.5 text-[12.5px]">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary">
+                          <Calendar className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                          {t('member.nextEmi')} #{nextInst.installmentNumber} •{' '}
+                          {formatDateShort(nextInst.dueDate)}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-brand-800 tabular-nums">
+                            {formatCurrencyINR(nextInst.totalDue)}
+                          </span>
+                          <StatusBadge status={nextInst.status} />
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+
+          {/* Loan Applications List */}
+          <Card className="rounded-2xl shadow-card">
             <CardHeader>
-              <CardTitle>Submitted Loan Applications</CardTitle>
+              <CardTitle className="text-[15px]">{t('member.loanApps')}</CardTitle>
             </CardHeader>
             <CardContent>
-              {(loanAppsQuery.data || []).length === 0 ? (
+              {myApps.length === 0 ? (
                 <EmptyState
-                  title="No applications"
+                  title="No loan applications"
                   description="Submit a loan request with group resolution reference."
                 />
               ) : (
                 <div className="space-y-2.5">
-                  {(loanAppsQuery.data || []).slice(0, 6).map((app) => (
+                  {myApps.map((app) => (
                     <div
                       key={app.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3.5 text-[13px]"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle/60 p-3.5 text-[13px]"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-semibold text-ink-primary">
                           {app.applicationNumber} • {app.purpose}
                         </p>
