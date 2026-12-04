@@ -22,7 +22,7 @@ services:
   migrate:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: backend/Dockerfile
       target: builder
     container_name: sakhisetu-migrate
     restart: 'no'
@@ -31,14 +31,14 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
-    command: ['sh', '-c', 'cd /app/apps/api && npx prisma migrate deploy']
+    command: ['sh', '-c', 'cd /app/backend && npx prisma migrate deploy']
 
-  api:
+  backend:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: backend/Dockerfile
       target: runner
-    container_name: sakhisetu-api
+    container_name: sakhisetu-backend
     restart: unless-stopped
     depends_on:
       migrate:
@@ -65,20 +65,37 @@ services:
     ports:
       - '127.0.0.1:4000:4000'
 
-  web:
+  frontend:
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
-    container_name: sakhisetu-web
+      dockerfile: frontend/Dockerfile
+    container_name: sakhisetu-frontend
     restart: unless-stopped
     depends_on:
-      api:
+      backend:
         condition: service_healthy
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://sakhisetu.example.org/api/v1}
+      NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-https://admin.sakhisetu.example.org}
     ports:
       - '127.0.0.1:3000:3000'
+
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+    container_name: sakhisetu-admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://sakhisetu.example.org/api/v1}
+      NEXT_PUBLIC_FRONTEND_URL: ${NEXT_PUBLIC_FRONTEND_URL:-https://sakhisetu.example.org}
+    ports:
+      - '127.0.0.1:3001:3001'
 
 volumes:
   sakhisetu_mysql_data:

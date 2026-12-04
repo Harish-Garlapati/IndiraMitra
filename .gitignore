@@ -17,9 +17,11 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
-apps/api/.env
-apps/web/.env
-apps/web/.env.local
+backend/.env
+frontend/.env
+frontend/.env.local
+admin/.env
+admin/.env.local
 
 # Logs & uploads
 logs/
@@ -43,4 +45,5 @@ Thumbs.db
 .idea/
 
 # PWA generated artifacts (if built)
-apps/web/public/sw.js.map
+frontend/public/sw.js.map
+backend/backups/

@@ -27,11 +27,11 @@
 - Implemented 22 NestJS feature modules under `/api/v1/...` with Swagger OpenAPI docs at `/api/docs`
 - Implemented Argon2id password hashing, JWT access + rotated refresh tokens with reuse revocation, AES-256-GCM field PII encryption, server-side RBAC + Geography scope isolation, idempotency keys (`SHA-256` request hash), optimistic concurrency locks (`version`), and append-only financial reversals & audit logs
 
-## Phase 8–10: Testing, Polish & Handover (Completed)
-- `npm run typecheck`: Passed across all 5 workspaces
-- `npm run lint`: Passed (`apps/api` and `apps/web` zero errors/warnings)
-- `npm run build`: Passed (`packages/*`, `apps/api`, `apps/web`)
-- `npm run test --workspace=@sakhisetu/api`: Passed (`3/3` financial math & loan allocation unit tests)
-- `npm run test --workspace=@sakhisetu/web`: Passed (`2/2` Vitest utility tests)
-- `npm run test:e2e --workspace=@sakhisetu/api`: Passed (`7/7` full acceptance workflows A–I against live MariaDB)
-- `node scripts/run-ui-e2e.mjs`: Passed (`2/2` Playwright headless Chrome desktop & mobile tests — Workflow J)
+## Phase 8–9: Security, Ledger Verification & Member PWA (Completed)
+- Hardened webhook HMAC-SHA256 verification, Argon2id + refresh-token rotation, geography/RBAC scope isolation, idempotency keys, and reconciliation/migration verification
+- Transformed SHG Member Portal (`/member/*`) into a mobile-first PWA (`MemberAppShell`, bottom tab navigation, 8-item Services Hub, PWA icons/offline support)
+
+## Phase 10: Three-Folder Architecture Standardization (Completed)
+- Standardized repository root strictly to **three primary application directories**: `frontend/` (`@sakhisetu/frontend`, port `3000`), `backend/` (`@sakhisetu/backend`, port `4000`), and `admin/` (`@sakhisetu/admin`, port `3001`).
+- Moved canonical contracts (`shared-types`, `validation`, `config`) cleanly into `backend/contracts/`, operational scripts into `backend/scripts/`, infrastructure into `backend/infrastructure/`, and docs into `backend/docs/`, eliminating root-level `apps/`, `packages/`, `scripts/`, `infrastructure/`, and `docs/` directories.
+- Extracted Administrative Command Centre (`/admin/**`, `features/admin/**`) into an independent standalone Next.js 15 app inside `admin/` running on port `3001` with role-isolated sign-in and CORS configured cleanly for both `3000` and `3001`.
