@@ -1,107 +1,46 @@
-import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
-import { z } from 'zod';
 import { createGrievanceSchema } from '@sakhisetu/validation';
-import { PrismaService } from '../database/prisma.service';
+import {
+  AssignGrievanceDto,
+  CreateGrievanceDto,
+  GrievancesService,
+  UpdateGrievanceStatusDto,
+  assignGrievanceSchema,
+  updateGrievanceStatusSchema,
+} from './grievances.service';
 import { CurrentUser, RequirePermissions } from '../common/decorators/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
-import { AuditService } from '../common/services/audit.service';
-import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
-
-const assignSchema = z.object({ assignedToUserId: z.number().int().positive() });
-const statusSchema = z.object({
-  status: z.enum(['ASSIGNED', 'IN_PROGRESS', 'ESCALATED', 'RESOLVED', 'CLOSED']),
-  remarks: z.string().trim().min(3).max(1000),
-});
+import { AuthenticatedContext } from '../common/services/geography-scope.service';
 
 @ApiTags('Grievances')
 @ApiBearerAuth()
 @Controller('grievances')
 export class GrievancesController {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly geoScope: GeographyScopeService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly grievancesService: GrievancesService) {}
 
   @RequirePermissions('grievance:read')
   @Get()
   @ApiOperation({ summary: 'List grievances within geographic scope' })
   async list(@CurrentUser() user: AuthenticatedContext, @Query('status') status?: string) {
-    const scopeWhere = this.geoScope.buildShgWhere(user);
-    return this.prisma.grievance.findMany({
-      where: {
-        OR: [{ shgId: null }, { shg: scopeWhere }],
-        ...(status ? { status } : {}),
-      },
-      include: {
-        shg: { select: { id: true, groupCode: true, name: true } },
-        member: { select: { id: true, systemMemberCode: true, fullName: true } },
-        assignments: { include: { assignedTo: { select: { id: true, fullName: true, username: true } } } },
-        statusHistory: { orderBy: { changedAt: 'desc' } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.grievancesService.list(user, status);
   }
 
   @RequirePermissions('grievance:read')
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number) {
-    const g = await this.prisma.grievance.findUnique({
-      where: { id },
-      include: {
-        shg: true,
-        member: { select: { id: true, systemMemberCode: true, fullName: true } },
-        assignments: { include: { assignedTo: { select: { id: true, fullName: true, username: true } } } },
-        statusHistory: { orderBy: { changedAt: 'asc' } },
-      },
-    });
-    if (!g) throw new NotFoundException('Grievance ticket not found');
-    return g;
+    return this.grievancesService.findOne(id);
   }
 
   @RequirePermissions('grievance:create')
   @Post()
   async create(
     @CurrentUser() user: AuthenticatedContext,
-    @Body(new ZodValidationPipe(createGrievanceSchema)) body: z.infer<typeof createGrievanceSchema>,
+    @Body(new ZodValidationPipe(createGrievanceSchema)) body: CreateGrievanceDto,
     @Req() req: Request & { requestId?: string },
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      const grv = await tx.grievance.create({
-        data: {
-          ticketNumber: `GRV-${Date.now().toString().slice(-8)}`,
-          shgId: body.shgId ?? null,
-          memberId: body.memberId ?? user.memberId ?? null,
-          category: body.category,
-          priority: body.priority,
-          subject: body.subject,
-          description: body.description,
-          supportingDocRef: body.supportingDocRef ?? null,
-          status: 'OPEN',
-          submittedByUserId: user.userId,
-        },
-      });
-      await tx.grievanceStatusHistory.create({
-        data: {
-          grievanceId: grv.id,
-          toStatus: 'OPEN',
-          changedByUserId: user.userId,
-          remarks: 'Ticket logged',
-        },
-      });
-      await this.audit.log({
-        actorUserId: user.userId,
-        actorUsername: user.username,
-        action: 'GRIEVANCE_CREATED',
-        entityType: 'GRIEVANCE',
-        entityId: grv.id,
-        newValues: { ticketNumber: grv.ticketNumber, priority: grv.priority },
-        requestId: req.requestId,
-      }, tx);
-      return grv;
-    });
+    return this.grievancesService.create(user, body, req.requestId);
   }
 
   @RequirePermissions('grievance:resolve')
@@ -109,28 +48,9 @@ export class GrievancesController {
   async assign(
     @CurrentUser() user: AuthenticatedContext,
     @Param('id', ParseIntPipe) id: number,
-    @Body(new ZodValidationPipe(assignSchema)) body: z.infer<typeof assignSchema>,
+    @Body(new ZodValidationPipe(assignGrievanceSchema)) body: AssignGrievanceDto,
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.grievance.findUniqueOrThrow({ where: { id } });
-      await tx.grievanceAssignment.create({
-        data: { grievanceId: id, assignedToUserId: body.assignedToUserId, assignedByUserId: user.userId },
-      });
-      const updated = await tx.grievance.update({
-        where: { id },
-        data: { status: existing.status === 'OPEN' ? 'ASSIGNED' : existing.status },
-      });
-      await tx.grievanceStatusHistory.create({
-        data: {
-          grievanceId: id,
-          fromStatus: existing.status,
-          toStatus: updated.status,
-          changedByUserId: user.userId,
-          remarks: `Assigned to officer user #${body.assignedToUserId}`,
-        },
-      });
-      return updated;
-    });
+    return this.grievancesService.assign(user, id, body);
   }
 
   @RequirePermissions('grievance:resolve')
@@ -138,39 +58,9 @@ export class GrievancesController {
   async updateStatus(
     @CurrentUser() user: AuthenticatedContext,
     @Param('id', ParseIntPipe) id: number,
-    @Body(new ZodValidationPipe(statusSchema)) body: z.infer<typeof statusSchema>,
+    @Body(new ZodValidationPipe(updateGrievanceStatusSchema)) body: UpdateGrievanceStatusDto,
     @Req() req: Request & { requestId?: string },
   ) {
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.grievance.findUniqueOrThrow({ where: { id } });
-      const updated = await tx.grievance.update({
-        where: { id },
-        data: {
-          status: body.status,
-          resolvedAt: body.status === 'RESOLVED' || body.status === 'CLOSED' ? new Date() : null,
-        },
-      });
-      await tx.grievanceStatusHistory.create({
-        data: {
-          grievanceId: id,
-          fromStatus: existing.status,
-          toStatus: body.status,
-          changedByUserId: user.userId,
-          remarks: body.remarks,
-        },
-      });
-      await this.audit.log({
-        actorUserId: user.userId,
-        actorUsername: user.username,
-        action: `GRIEVANCE_${body.status}`,
-        entityType: 'GRIEVANCE',
-        entityId: id,
-        previousValues: { status: existing.status },
-        newValues: { status: body.status },
-        reason: body.remarks,
-        requestId: req.requestId,
-      }, tx);
-      return updated;
-    });
+    return this.grievancesService.updateStatus(user, id, body, req.requestId);
   }
 }

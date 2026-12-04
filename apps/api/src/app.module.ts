@@ -14,6 +14,7 @@ import { MembersModule } from './members/members.module';
 import { SavingsModule } from './savings/savings.module';
 import { LoansModule } from './loans/loans.module';
 import { PaymentsModule } from './payments/payments.module';
+import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { MeetingsModule } from './meetings/meetings.module';
 import { SchemesModule } from './schemes/schemes.module';
 import { BusinessesModule } from './businesses/businesses.module';
@@ -25,6 +26,8 @@ import { ApprovalsModule } from './approvals/approvals.module';
 import { ReportsModule } from './reports/reports.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { UsersModule } from './users/users.module';
+import { AuditModule } from './audit/audit.module';
+import { SettingsModule } from './settings/settings.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -57,6 +60,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     SavingsModule,
     LoansModule,
     PaymentsModule,
+    ReconciliationModule,
     MeetingsModule,
     SchemesModule,
     BusinessesModule,
@@ -68,6 +72,8 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     ReportsModule,
     IntegrationsModule,
     UsersModule,
+    AuditModule,
+    SettingsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
