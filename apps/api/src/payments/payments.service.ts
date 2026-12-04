@@ -107,7 +107,7 @@ export class PaymentsService {
         dto.idempotencyKey,
         'POST /api/v1/payments',
         dto,
-        async () => {
+        async (persistInTx) => {
           return this.prisma.$transaction(async (tx) => {
             const dupRef = await tx.payment.findUnique({
               where: { paymentReference: dto.paymentReference },
@@ -174,7 +174,11 @@ export class PaymentsService {
               tx,
             );
 
-            return { payment, receipt };
+            const result = { payment, receipt };
+            if (persistInTx) {
+              await persistInTx(tx, result);
+            }
+            return result;
           });
         },
       );

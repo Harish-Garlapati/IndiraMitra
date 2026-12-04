@@ -490,7 +490,7 @@ export class LoansService {
       dto.idempotencyKey,
       `POST /api/v1/loans/${loanAccountId}/repayments`,
       dto,
-      async () => {
+      async (persistInTx) => {
         const amountPaise = decimalStringToPaise(dto.amount);
         if (amountPaise <= 0n) {
           throw new BadRequestException('Repayment amount must be positive');
@@ -726,13 +726,17 @@ export class LoansService {
             tx,
           );
 
-            return {
+            const result = {
               repayment,
               receipt,
               outstandingPrincipal: paiseToDecimalString(nextOutPrin),
               outstandingInterest: paiseToDecimalString(nextOutInt),
               status: isFullyClosed ? 'CLOSED' : 'ACTIVE',
             };
+            if (persistInTx) {
+              await persistInTx(tx, result);
+            }
+            return result;
           });
         } catch (err: unknown) {
           if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {

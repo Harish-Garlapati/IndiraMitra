@@ -69,6 +69,23 @@ function makeInMemIdemStore(initial?: MockIdemRecord) {
         store.set(where.idempotencyKey, updated);
         return updated;
       }),
+      updateMany: jest.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { idempotencyKey: string; responseCode?: number };
+          data: Partial<MockIdemRecord>;
+        }) => {
+          const existing = store.get(where.idempotencyKey);
+          if (!existing) return { count: 0 };
+          if (where.responseCode !== undefined && existing.responseCode !== where.responseCode) {
+            return { count: 0 };
+          }
+          store.set(where.idempotencyKey, { ...existing, ...data });
+          return { count: 1 };
+        },
+      ),
       findUnique: jest.fn(async ({ where }: { where: { idempotencyKey: string } }) => store.get(where.idempotencyKey) ?? null),
     },
   };
@@ -362,6 +379,42 @@ describe('Phase 4A/4B Priority 3 — Atomic Idempotency & Concurrency Controls',
           amount: '500.00',
           reason: 'Duplicate receipt correction',
           idempotencyKey: 'idem-rev-race-1',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('maps P2002 deterministic adjustment replay after crash before response persistence to ConflictException', async () => {
+      const prisma = {
+        savingsTransaction: {
+          findFirst: jest.fn().mockResolvedValue({ id: 44 }),
+        },
+        $transaction: jest.fn().mockRejectedValue(makeP2002Error()),
+      } as unknown as PrismaService;
+
+      const idempotency = {
+        checkOrExecute: jest.fn(
+          async (_k: string, _e: string, _p: unknown, fn: () => Promise<unknown>) => ({
+            replayed: false,
+            data: await fn(),
+          }),
+        ),
+      } as unknown as IdempotencyService;
+
+      const service = new SavingsService(
+        prisma,
+        mockCrypto,
+        mockAudit,
+        idempotency,
+        new GeographyScopeService(),
+      );
+
+      await expect(
+        service.createAdjustment(officer, {
+          originalTransactionId: 44,
+          adjustmentType: 'CORRECTION_CREDIT',
+          amount: '100.00',
+          reason: 'Recovered post-commit crash correction',
+          idempotencyKey: 'idem-corr-crash-1',
         }),
       ).rejects.toThrow(ConflictException);
     });

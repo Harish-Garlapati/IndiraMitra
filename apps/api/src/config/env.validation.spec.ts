@@ -39,5 +39,12 @@ describe('API Environment Validation', () => {
         DATABASE_URL: '',
       }),
     ).toThrow(/DATABASE_URL/);
+
+    expect(() =>
+      validateEnv({
+        ...validEnv,
+        INTEGRATION_MODE: 'authorized_live',
+      }),
+    ).toThrow(/PAYMENT_WEBHOOK_SECRET/);
   });
 });

@@ -163,7 +163,7 @@ export class SavingsService {
         dto.idempotencyKey,
         'POST /api/v1/savings/collections',
         dto,
-        async () => {
+        async (persistInTx) => {
           return this.prisma.$transaction(async (tx) => {
             const duplicateRef = await tx.savingsTransaction.findUnique({
               where: { transactionReference: dto.transactionReference },
@@ -345,12 +345,16 @@ export class SavingsService {
               tx,
             );
 
-            return {
+            const result = {
               transaction: savTx,
               receipt,
               memberBalanceAfter: paiseToDecimalString(newMemberBal),
               shgCorpusBalanceAfter: paiseToDecimalString(newCorpusBal),
             };
+            if (persistInTx) {
+              await persistInTx(tx, result);
+            }
+            return result;
           });
         },
       );
@@ -381,12 +385,13 @@ export class SavingsService {
 
     const amountPaise = decimalStringToPaise(dto.amount);
 
-    const { data, replayed } = await this.idempotency.checkOrExecute(
-      dto.idempotencyKey,
-      'POST /api/v1/savings/adjustments',
-      dto,
-      async () => {
-        return this.prisma.$transaction(async (tx) => {
+    try {
+      const { data, replayed } = await this.idempotency.checkOrExecute(
+        dto.idempotencyKey,
+        'POST /api/v1/savings/adjustments',
+        dto,
+        async (persistInTx) => {
+          return this.prisma.$transaction(async (tx) => {
           const origTx = await tx.savingsTransaction.findUnique({
             where: { id: dto.originalTransactionId },
           });
@@ -449,7 +454,8 @@ export class SavingsService {
             }
           }
 
-          const adjSuffix = crypto.randomUUID().slice(0, 12).toUpperCase();
+          // Derive deterministic reference from idempotencyKey so stale lock recovery can never double-post
+          const adjSuffix = this.crypto.sha256Hex(dto.idempotencyKey).slice(0, 12).toUpperCase();
           const adjTxNum = `ADJTX-${adjSuffix}`;
           const adjTx = await tx.savingsTransaction.create({
             data: {
@@ -561,15 +567,25 @@ export class SavingsService {
             tx,
           );
 
-          return {
+          const result = {
             adjustment,
             ledgerEntry: adjTx,
             memberBalanceAfter: paiseToDecimalString(nextMemBal),
             shgCorpusBalanceAfter: paiseToDecimalString(nextCorpBal),
           };
+          if (persistInTx) {
+            await persistInTx(tx, result);
+          }
+          return result;
         });
       },
     );
-    return { ...data, idempotentReplay: replayed };
+      return { ...data, idempotentReplay: replayed };
+    } catch (err: unknown) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Adjustment for this idempotencyKey or reference already exists');
+      }
+      throw err;
+    }
   }
 }

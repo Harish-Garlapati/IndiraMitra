@@ -8,6 +8,11 @@ const POLL_MAX_ATTEMPTS = 30;
 const POLL_INTERVAL_MS = 80;
 const STALE_PROCESSING_LOCK_MS = 60 * 1000;
 
+export type PersistIdempotencyResponseFn = (
+  tx: Prisma.TransactionClient,
+  responseBody: unknown,
+) => Promise<void>;
+
 @Injectable()
 export class IdempotencyService {
   constructor(
@@ -19,7 +24,7 @@ export class IdempotencyService {
     idempotencyKey: string,
     endpoint: string,
     payload: unknown,
-    handler: () => Promise<T>,
+    handler: (persistInTx?: PersistIdempotencyResponseFn) => Promise<T>,
   ): Promise<{ replayed: boolean; data: T }> {
     const requestHash = this.crypto.sha256Hex(JSON.stringify(payload));
     const now = new Date();
@@ -59,14 +64,46 @@ export class IdempotencyService {
 
     if (claimed) {
       try {
-        const result = await handler();
-        await this.prisma.idempotencyRecord.update({
-          where: { idempotencyKey },
-          data: {
-            responseCode: 201,
-            responseBody: result as Prisma.InputJsonValue,
-          },
-        });
+        const persistInTx: PersistIdempotencyResponseFn = async (tx, responseBody) => {
+          const txIdem = (
+            tx as unknown as {
+              idempotencyRecord?: {
+                updateMany?: (args: {
+                  where: { idempotencyKey: string; responseCode: number };
+                  data: { responseCode: number; responseBody: Prisma.InputJsonValue };
+                }) => Promise<unknown>;
+              };
+            }
+          ).idempotencyRecord;
+          if (txIdem?.updateMany) {
+            await txIdem.updateMany({
+              where: { idempotencyKey, responseCode: IDEMPOTENCY_PROCESSING_CODE },
+              data: {
+                responseCode: 201,
+                responseBody: responseBody as Prisma.InputJsonValue,
+              },
+            });
+          }
+        };
+
+        const result = await handler(persistInTx);
+        if (this.prisma.idempotencyRecord.updateMany) {
+          await this.prisma.idempotencyRecord.updateMany({
+            where: { idempotencyKey, responseCode: IDEMPOTENCY_PROCESSING_CODE },
+            data: {
+              responseCode: 201,
+              responseBody: result as Prisma.InputJsonValue,
+            },
+          });
+        } else {
+          await this.prisma.idempotencyRecord.update({
+            where: { idempotencyKey },
+            data: {
+              responseCode: 201,
+              responseBody: result as Prisma.InputJsonValue,
+            },
+          });
+        }
         return { replayed: false, data: result };
       } catch (err) {
         await this.prisma.idempotencyRecord

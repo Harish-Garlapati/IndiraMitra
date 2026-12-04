@@ -40,6 +40,14 @@ export const apiEnvSchema = z.object({
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(300),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(25),
   INTEGRATION_MODE: z.enum(['mock', 'sandbox', 'authorized_live']).default('mock'),
+}).superRefine((cfg, ctx) => {
+  if (cfg.INTEGRATION_MODE === 'authorized_live' && !cfg.PAYMENT_WEBHOOK_SECRET) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['PAYMENT_WEBHOOK_SECRET'],
+      message: 'PAYMENT_WEBHOOK_SECRET is required when INTEGRATION_MODE is authorized_live',
+    });
+  }
 });
 
 export type ApiEnvConfig = z.infer<typeof apiEnvSchema>;
