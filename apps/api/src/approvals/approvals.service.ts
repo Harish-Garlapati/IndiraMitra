@@ -123,10 +123,13 @@ export class ApprovalsService {
 
       if (reqRecord.entityType === 'SHG') {
         const shgDecision = body.action === 'APPROVE' ? 'VERIFIED' : 'REJECTED';
-        await tx.shg.updateMany({
+        const shgClaim = await tx.shg.updateMany({
           where: { id: reqRecord.entityId, verificationStatus: 'PENDING' },
           data: { verificationStatus: shgDecision },
         });
+        if (shgClaim.count === 0) {
+          throw new ConflictException('Target SHG verification has already been finalized');
+        }
       } else if (reqRecord.entityType === 'LOAN_APPLICATION') {
         const appLock = await tx.loanApplication.updateMany({
           where: { id: reqRecord.entityId, status: 'SUBMITTED' },

@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { FieldOperationsService } from './field-operations.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
@@ -95,5 +95,142 @@ describe('FieldOperationsService', () => {
     expect(res.results[0].status).toBe('DUPLICATE_IGNORED');
     expect(res.results[1].status).toBe('CONFLICT');
     expect(savings.recordCollection).not.toHaveBeenCalled();
+  });
+
+  it('isolates partial batch failures without crashing preceding events and preserves server CONFLICT state on retry', async () => {
+    const txVisitCreate = jest.fn().mockResolvedValue({ id: 300 });
+    const txSyncCreate = jest.fn().mockResolvedValue({ id: 301 });
+    const prisma = {
+      fieldOfficer: { findUnique: jest.fn().mockResolvedValue({ id: 1 }) },
+      offlineSyncEvent: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 88, syncStatus: 'CONFLICT' })
+          .mockResolvedValueOnce(null)
+          .mockResolvedValueOnce(null),
+      },
+      shg: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 1 })
+          .mockResolvedValueOnce(null), // Event #3 SHG out of scope -> per-event FAILED
+      },
+      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+        cb({
+          fieldVisit: { create: txVisitCreate },
+          offlineSyncEvent: { create: txSyncCreate },
+        }),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new FieldOperationsService(
+      prisma,
+      { log: jest.fn() } as unknown as AuditService,
+      { recordCollection: jest.fn() } as unknown as SavingsService,
+      new GeographyScopeService(),
+    );
+
+    const res = await service.syncOfflineEvents(foUser, {
+      events: [
+        {
+          clientEventUuid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          deviceId: 'DEV-1',
+          eventType: 'FIELD_VISIT',
+          clientCreatedAt: '2026-12-03T10:00:00.000Z',
+          payload: { shgId: 1, purpose: 'Retry conflicted item' },
+        },
+        {
+          clientEventUuid: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+          deviceId: 'DEV-1',
+          eventType: 'FIELD_VISIT',
+          clientCreatedAt: '2026-12-03T10:01:00.000Z',
+          payload: { shgId: 1, purpose: 'Valid visit' },
+        },
+        {
+          clientEventUuid: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+          deviceId: 'DEV-1',
+          eventType: 'FIELD_VISIT',
+          clientCreatedAt: '2026-12-03T10:02:00.000Z',
+          payload: { shgId: 99, purpose: 'Out of scope visit' },
+        },
+      ],
+    });
+
+    expect(res.results.map((r) => r.status)).toEqual(['CONFLICT', 'SYNCED', 'FAILED']);
+    expect(txVisitCreate).toHaveBeenCalledTimes(1);
+    expect(txSyncCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires OPEN conflict state and applies/rejects business effects accurately in resolveConflict', async () => {
+    const syncEventUpdate = jest.fn().mockResolvedValue({});
+    const fieldVisitCreate = jest.fn().mockResolvedValue({});
+    const prisma = {
+      syncConflict: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 10, resolutionStatus: 'KEPT_SERVER', offlineSyncEvent: {} })
+          .mockResolvedValueOnce({
+            id: 11,
+            resolutionStatus: 'OPEN',
+            offlineSyncEvent: {
+              id: 55,
+              eventType: 'SAVINGS_COLLECTION',
+              deviceId: 'DEV-1',
+              clientEventUuid: 'uuid-11',
+              clientCreatedAt: new Date(),
+              payload: { shgId: 1, memberId: 1, amount: '500.00', transactionReference: 'DUP-REF-1' },
+            },
+          })
+          .mockResolvedValueOnce({
+            id: 12,
+            resolutionStatus: 'OPEN',
+            offlineSyncEvent: {
+              id: 56,
+              fieldOfficerId: 1,
+              eventType: 'FIELD_VISIT',
+              clientCreatedAt: new Date(),
+              payload: { shgId: 1, purpose: 'Applied client visit' },
+            },
+          }),
+      },
+      savingsTransaction: {
+        findUnique: jest.fn().mockResolvedValue({ id: 99 }), // duplicate ref still exists
+      },
+      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+        cb({
+          syncConflict: {
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 12, resolutionStatus: 'DISMISSED' }),
+          },
+          fieldVisit: { create: fieldVisitCreate },
+          offlineSyncEvent: { update: syncEventUpdate },
+        }),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new FieldOperationsService(
+      prisma,
+      { log: jest.fn() } as unknown as AuditService,
+      { recordCollection: jest.fn() } as unknown as SavingsService,
+      new GeographyScopeService(),
+    );
+
+    // Already resolved -> 409
+    await expect(service.resolveConflict(foUser, 10, { resolutionStatus: 'DISMISSED' })).rejects.toThrow(
+      ConflictException,
+    );
+
+    // ACCEPTED_CLIENT on colliding savings reference cannot falsely mark SYNCED -> 409
+    await expect(
+      service.resolveConflict(foUser, 11, { resolutionStatus: 'ACCEPTED_CLIENT' }),
+    ).rejects.toThrow(ConflictException);
+
+    // DISMISSED sets syncStatus = REJECTED (never SYNCED)
+    await service.resolveConflict(foUser, 12, { resolutionStatus: 'DISMISSED' });
+    expect(syncEventUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ syncStatus: 'REJECTED' }),
+      }),
+    );
   });
 });

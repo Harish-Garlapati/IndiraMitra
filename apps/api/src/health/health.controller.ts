@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../database/prisma.service';
 import { Public } from '../common/decorators/auth.decorators';
@@ -10,27 +10,27 @@ export class HealthController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'Platform and MariaDB database health check' })
-  async getHealth() {
-    let dbStatus = 'disconnected';
-    let shgCount = 0;
+  @ApiOperation({ summary: 'Minimal liveness probe (no sensitive runtime or table metadata)' })
+  getLiveness() {
+    return {
+      status: 'ok',
+      service: 'sakhi-setu-api',
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  @Public()
+  @Get('ready')
+  @ApiOperation({ summary: 'Readiness probe verifying database connectivity without info leakage' })
+  async getReadiness() {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      dbStatus = 'connected';
-      shgCount = await this.prisma.shg.count();
     } catch {
-      dbStatus = 'error';
+      throw new ServiceUnavailableException({ status: 'unavailable', service: 'sakhi-setu-api' });
     }
-
     return {
-      success: dbStatus === 'connected',
+      status: 'ready',
       service: 'sakhi-setu-api',
-      environment: process.env.APP_ENV || 'local',
-      integrationMode: process.env.INTEGRATION_MODE || 'mock',
-      database: { status: dbStatus, engine: 'mysql/mariadb', demoShgsCount: shgCount },
-      disclaimer:
-        'Independent Implementation Prototype — Not an officially sanctioned Government of Telangana, LokOS, SERP, or MEPMA system.',
-      uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
     };
   }

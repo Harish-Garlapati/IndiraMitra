@@ -12,7 +12,11 @@ export interface QueuedOfflineEntry {
   errorMessage?: string;
 }
 
-const STORAGE_KEY = 'sakhisetu_offline_queue_v1';
+const STORAGE_PREFIX = 'sakhisetu_offline_queue_v2';
+
+function storageKeyFor(ownerKey?: string): string {
+  return `${STORAGE_PREFIX}:${ownerKey || 'anon'}`;
+}
 
 export function getDeviceId(): string {
   if (typeof window === 'undefined') return 'SERVER-SSR';
@@ -24,10 +28,10 @@ export function getDeviceId(): string {
   return id;
 }
 
-export function listOfflineQueue(): QueuedOfflineEntry[] {
+export function listOfflineQueue(ownerKey?: string): QueuedOfflineEntry[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKeyFor(ownerKey));
     return raw ? (JSON.parse(raw) as QueuedOfflineEntry[]) : [];
   } catch {
     return [];
@@ -37,6 +41,7 @@ export function listOfflineQueue(): QueuedOfflineEntry[] {
 export function enqueueOfflineEntry(
   eventType: QueuedOfflineEntry['eventType'],
   payload: Record<string, unknown>,
+  ownerKey?: string,
 ): QueuedOfflineEntry {
   const entry: QueuedOfflineEntry = {
     clientEventUuid: crypto.randomUUID(),
@@ -46,16 +51,21 @@ export function enqueueOfflineEntry(
     payload,
     status: 'PENDING_SYNC',
   };
-  const current = listOfflineQueue();
+  const current = listOfflineQueue(ownerKey);
   const next = [entry, ...current];
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  window.localStorage.setItem(storageKeyFor(ownerKey), JSON.stringify(next));
   return entry;
 }
 
 export function updateOfflineQueueStatus(
-  results: { clientEventUuid: string; status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT'; reason?: string }[],
+  results: {
+    clientEventUuid: string;
+    status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT' | 'FAILED';
+    reason?: string;
+  }[],
+  ownerKey?: string,
 ) {
-  const current = listOfflineQueue();
+  const current = listOfflineQueue(ownerKey);
   const map = new Map(results.map((r) => [r.clientEventUuid, r]));
   const updated = current.map((item) => {
     const r = map.get(item.clientEventUuid);
@@ -63,14 +73,17 @@ export function updateOfflineQueueStatus(
     if (r.status === 'CONFLICT') {
       return { ...item, status: 'CONFLICT' as const, errorMessage: r.reason };
     }
-    return { ...item, status: 'SYNCED' as const };
+    if (r.status === 'FAILED') {
+      return { ...item, status: 'PENDING_SYNC' as const, errorMessage: r.reason || 'Sync failed' };
+    }
+    return { ...item, status: 'SYNCED' as const, errorMessage: undefined };
   });
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  window.localStorage.setItem(storageKeyFor(ownerKey), JSON.stringify(updated));
   return updated;
 }
 
-export function clearSyncedOfflineEntries() {
-  const current = listOfflineQueue().filter((i) => i.status !== 'SYNCED');
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+export function clearSyncedOfflineEntries(ownerKey?: string) {
+  const current = listOfflineQueue(ownerKey).filter((i) => i.status !== 'SYNCED');
+  window.localStorage.setItem(storageKeyFor(ownerKey), JSON.stringify(current));
   return current;
 }

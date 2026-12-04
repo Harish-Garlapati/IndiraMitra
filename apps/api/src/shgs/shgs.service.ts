@@ -84,6 +84,7 @@ export class ShgsService {
   async findOne(user: AuthenticatedContext, idOrPublicId: string) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
     const isNumeric = /^\d+$/.test(idOrPublicId);
+    const isMemberPortal = this.geoScope.isMemberPortalUserOnly(user);
     const shg = await this.prisma.shg.findFirst({
       where: {
         AND: [
@@ -98,7 +99,7 @@ export class ShgsService {
         panchayat: true,
         village: true,
         ulb: true,
-        bankAccounts: true,
+        ...(isMemberPortal ? {} : { bankAccounts: true }),
         leadership: {
           where: { isCurrent: true },
           include: { member: { select: { id: true, publicId: true, systemMemberCode: true, fullName: true, fullNameTe: true } } },
@@ -113,16 +114,17 @@ export class ShgsService {
                 systemMemberCode: true,
                 fullName: true,
                 fullNameTe: true,
-                phoneMasked: true,
+                phoneMasked: !isMemberPortal,
                 verificationStatus: true,
                 membershipStatus: true,
-                savingsAccounts: { where: { accountScope: 'MEMBER' } },
+                savingsAccounts: !isMemberPortal ? { where: { accountScope: 'MEMBER' } } : false,
               },
             },
           },
         },
         savingsAccounts: { where: { accountScope: 'SHG_CORPUS' } },
         loanAccounts: {
+          ...(isMemberPortal ? { where: { memberId: user.memberId ?? -1 } } : {}),
           include: {
             member: { select: { fullName: true, systemMemberCode: true } },
           },
@@ -243,6 +245,9 @@ export class ShgsService {
     if (!shg) {
       throw new NotFoundException('SHG not found within your scope');
     }
+    if (shg.verificationStatus !== 'PENDING') {
+      throw new ConflictException(`SHG is already finalized (${shg.verificationStatus})`);
+    }
 
     const pendingApproval = await this.prisma.approvalRequest.findFirst({
       where: { entityType: 'SHG', entityId: shg.id, status: 'PENDING' },
@@ -254,10 +259,14 @@ export class ShgsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.shg.update({
-        where: { id: shg.id },
+      const claim = await tx.shg.updateMany({
+        where: { id: shg.id, verificationStatus: 'PENDING' },
         data: { verificationStatus: decision },
       });
+      if (claim.count === 0) {
+        throw new ConflictException(`SHG verification has already been finalized concurrently`);
+      }
+      const updated = await tx.shg.findUniqueOrThrow({ where: { id: shg.id } });
 
       await tx.verificationRecord.create({
         data: {
@@ -270,8 +279,8 @@ export class ShgsService {
       });
 
       if (pendingApproval) {
-        await tx.approvalRequest.update({
-          where: { id: pendingApproval.id },
+        await tx.approvalRequest.updateMany({
+          where: { id: pendingApproval.id, status: 'PENDING' },
           data: { status: decision === 'VERIFIED' ? 'APPROVED' : 'REJECTED' },
         });
         await tx.approvalAction.create({

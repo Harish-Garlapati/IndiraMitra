@@ -15,10 +15,10 @@ export const authService = {
       body: JSON.stringify({ refreshToken, deviceInfo }),
     }),
 
-  logout: (refreshToken: string) =>
+  logout: (refreshToken?: string) =>
     apiFetch<{ ok?: boolean }>('/auth/logout', {
       method: 'POST',
-      body: JSON.stringify({ refreshToken }),
+      body: JSON.stringify(refreshToken ? { refreshToken } : {}),
     }),
 
   getMe: () => apiFetch<AuthUserProfile>('/auth/me'),

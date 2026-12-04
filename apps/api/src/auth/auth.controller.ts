@@ -14,6 +14,14 @@ const refreshBodySchema = z.object({
   deviceInfo: z.string().optional(),
 });
 
+const logoutBodySchema = z
+  .object({
+    refreshToken: z.string().min(10).optional(),
+    deviceInfo: z.string().optional(),
+  })
+  .optional()
+  .default({});
+
 const langBodySchema = z.object({
   language: z.enum(['en', 'te']),
 });
@@ -39,6 +47,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 25, ttl: 60000 } })
   @Post('refresh')
   @ApiOperation({ summary: 'Rotate refresh token and issue fresh JWT access token' })
   async refresh(
@@ -57,12 +66,12 @@ export class AuthController {
   @Post('logout')
   @ApiOperation({ summary: 'Revoke active refresh token family and close session' })
   async logout(
-    @Body(new ZodValidationPipe(refreshBodySchema)) body: z.infer<typeof refreshBodySchema>,
+    @Body(new ZodValidationPipe(logoutBodySchema)) body: z.infer<typeof logoutBodySchema>,
     @CurrentUser() user: AuthenticatedContext,
     @Req() req: Request & { requestId?: string },
   ) {
     return this.authService.logout(
-      body.refreshToken,
+      body?.refreshToken || '',
       user.userId,
       user.username,
       req.requestId,

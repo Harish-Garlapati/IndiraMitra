@@ -233,8 +233,20 @@ export class LoansService {
     }
 
     const finalPrincipal = sanctionedAmount || app.requestedPrincipal.toString();
-    if (decision === 'APPROVED' && decimalStringToPaise(finalPrincipal) <= 0n) {
-      throw new BadRequestException('Sanctioned principal must be greater than zero');
+    if (decision === 'REJECTED' && sanctionedAmount && decimalStringToPaise(sanctionedAmount) > 0n) {
+      throw new BadRequestException('Cannot provide a positive sanctioned amount when rejecting an application');
+    }
+    if (decision === 'APPROVED') {
+      const finalPaise = decimalStringToPaise(finalPrincipal);
+      const requestedPaise = decimalStringToPaise(app.requestedPrincipal.toString());
+      if (finalPaise <= 0n) {
+        throw new BadRequestException('Sanctioned principal must be greater than zero');
+      }
+      if (finalPaise > requestedPaise) {
+        throw new BadRequestException(
+          `Sanctioned principal (${finalPrincipal}) cannot exceed requested principal (${app.requestedPrincipal.toString()})`,
+        );
+      }
     }
 
     try {
@@ -399,6 +411,41 @@ export class LoansService {
           status: 'PENDING',
         })),
       });
+
+      // Double-entry Journal Posting for Loan Disbursement (DR Loan Receivable / CR Cash or Bank)
+      const disbFundingCode = mode === 'INTERNAL_CASH' ? '1001-CASH' : '1002-BANK';
+      const [loanAssetAcc, fundingAcc] = await Promise.all([
+        tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '1101-LOANS' } }) : null,
+        tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: disbFundingCode } }) : null,
+      ]);
+      if (loanAssetAcc && fundingAcc) {
+        const je = await tx.journalEntry.create({
+          data: {
+            entryNumber: `JE-DISB-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
+            referenceType: 'LOAN_DISBURSEMENT',
+            referenceId: disbursement.id,
+            entryDate: start,
+            narration: `Loan disbursement ${loan.loanNumber} (${mode})`,
+            postedByUserId: user.userId,
+          },
+        });
+        await tx.journalEntryLine.createMany({
+          data: [
+            {
+              journalEntryId: je.id,
+              financialAccountId: loanAssetAcc.id,
+              debit: schedulePlan.totalPrincipal,
+              credit: '0.00',
+            },
+            {
+              journalEntryId: je.id,
+              financialAccountId: fundingAcc.id,
+              debit: '0.00',
+              credit: schedulePlan.totalPrincipal,
+            },
+          ],
+        });
+      }
 
       await this.audit.log(
         {
@@ -606,6 +653,57 @@ export class LoansService {
                 remarks: 'Loan closed automatically after full principal and interest repayment.',
               },
             });
+          }
+
+          // Double-entry Journal Posting for Loan Repayment (DR Cash/Bank / CR Loan Receivable + CR Interest Income)
+          const cashOrBankCode = dto.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
+          const [cashOrBankAcc, loanAssetAcc, intIncomeAcc] = await Promise.all([
+            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: cashOrBankCode } }) : null,
+            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '1101-LOANS' } }) : null,
+            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '4001-INT' } }) : null,
+          ]);
+          if (cashOrBankAcc && loanAssetAcc && intIncomeAcc) {
+            const je = await tx.journalEntry.create({
+              data: {
+                entryNumber: `JE-REP-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
+                referenceType: 'LOAN_REPAYMENT',
+                referenceId: repayment.id,
+                entryDate: new Date(dto.repaymentDate),
+                narration: `Loan repayment ${repaymentNumber} on ${loan.loanNumber} (${dto.paymentMethod})`,
+                postedByUserId: user.userId,
+              },
+            });
+            const jeLines: {
+              journalEntryId: number;
+              financialAccountId: number;
+              debit: string;
+              credit: string;
+            }[] = [
+              {
+                journalEntryId: je.id,
+                financialAccountId: cashOrBankAcc.id,
+                debit: paiseToDecimalString(amountPaise),
+                credit: '0.00',
+              },
+            ];
+            if (allocResult.totalPrincipalPaise > 0n) {
+              jeLines.push({
+                journalEntryId: je.id,
+                financialAccountId: loanAssetAcc.id,
+                debit: '0.00',
+                credit: paiseToDecimalString(allocResult.totalPrincipalPaise),
+              });
+            }
+            const incomeAndFeePaise = allocResult.totalInterestPaise + allocResult.totalFeePaise;
+            if (incomeAndFeePaise > 0n) {
+              jeLines.push({
+                journalEntryId: je.id,
+                financialAccountId: intIncomeAcc.id,
+                debit: '0.00',
+                credit: paiseToDecimalString(incomeAndFeePaise),
+              });
+            }
+            await tx.journalEntryLine.createMany({ data: jeLines });
           }
 
           await this.audit.log(

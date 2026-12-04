@@ -212,7 +212,7 @@ export class ReportsService {
       });
       csv = 'LoanNumber,SHGCode,SHGName,MemberCode,LenderCategory,SanctionedPrincipal,OutstandingPrincipal,OutstandingInterest,Status\n';
       for (const l of loans) {
-        csv += `"${l.loanNumber}","${l.shg.groupCode}","${l.shg.name}","${l.member.systemMemberCode}","${l.lenderCategory}",${l.sanctionedPrincipal},${l.outstandingPrincipal},${l.outstandingInterest},"${l.status}"\n`;
+        csv += `${this.csvCell(l.loanNumber)},${this.csvCell(l.shg.groupCode)},${this.csvCell(l.shg.name)},${this.csvCell(l.member.systemMemberCode)},${this.csvCell(l.lenderCategory)},${l.sanctionedPrincipal},${l.outstandingPrincipal},${l.outstandingInterest},${this.csvCell(l.status)}\n`;
       }
     } else if (type === 'savings-collection') {
       const schedules = await this.prisma.savingsSchedule.findMany({
@@ -222,7 +222,7 @@ export class ReportsService {
       });
       csv = 'PeriodMonth,SHGCode,SHGName,TargetPerMember,ExpectedTotal,CollectedTotal,Status\n';
       for (const s of schedules) {
-        csv += `"${s.periodMonth}","${s.shg.groupCode}","${s.shg.name}",${s.targetPerMember},${s.expectedTotal},${s.collectedTotal},"${s.status}"\n`;
+        csv += `${this.csvCell(s.periodMonth)},${this.csvCell(s.shg.groupCode)},${this.csvCell(s.shg.name)},${s.targetPerMember},${s.expectedTotal},${s.collectedTotal},${this.csvCell(s.status)}\n`;
       }
     } else {
       const shgs = await this.prisma.shg.findMany({
@@ -237,7 +237,7 @@ export class ReportsService {
       csv = 'GroupCode,SHGName,District,Mandal,Classification,Members,CorpusSavings,ActiveLoans,VerificationStatus,Grade\n';
       for (const s of shgs) {
         const corpus = s.savingsAccounts[0]?.currentBalance || '0.00';
-        csv += `"${s.groupCode}","${s.name}","${s.district.name}","${s.mandal.name}","${s.classification}",${s._count.memberships},${corpus},${s._count.loanAccounts},"${s.verificationStatus}","${s.grade || '-'}"\n`;
+        csv += `${this.csvCell(s.groupCode)},${this.csvCell(s.name)},${this.csvCell(s.district.name)},${this.csvCell(s.mandal.name)},${this.csvCell(s.classification)},${s._count.memberships},${corpus},${s._count.loanAccounts},${this.csvCell(s.verificationStatus)},${this.csvCell(s.grade || '-')}\n`;
       }
     }
 
@@ -367,6 +367,12 @@ export class ReportsService {
       grievances: member.grievances,
       notifications,
     };
+  }
+
+  private csvCell(raw: string): string {
+    const str = String(raw ?? '').replace(/"/g, '""');
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe}"`;
   }
 
   private sumDecimalPaise<T>(items: T[], selector: (item: T) => string): bigint {

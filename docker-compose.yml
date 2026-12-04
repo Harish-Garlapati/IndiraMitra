@@ -1,45 +1,69 @@
 services:
   mysql:
-    image: mysql:8.4
-    container_name: sakhisetu-mysql
+    image: mariadb:10.11
+    container_name: sakhisetu-mariadb
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: sakhi_setu
-      MYSQL_USER: sakhisetu_app
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_local_dev_only}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root_dev_only}
+      MARIADB_DATABASE: sakhi_setu
+      MARIADB_USER: sakhisetu_app
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set}
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     ports:
-      - '3306:3306'
+      - '127.0.0.1:3306:3306'
     volumes:
       - sakhisetu_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       interval: 10s
       timeout: 5s
       retries: 5
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: builder
+    container_name: sakhisetu-migrate
+    restart: 'no'
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
+    command: ['sh', '-c', 'cd /app/apps/api && npx prisma migrate deploy']
 
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+      target: runner
     container_name: sakhisetu-api
     restart: unless-stopped
     depends_on:
-      mysql:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       API_PORT: 4000
-      DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:-change_me_local_dev_only}@mysql:3306/sakhi_setu
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY}
-      WEBHOOK_SIMULATION_SECRET: ${WEBHOOK_SIMULATION_SECRET}
-      CORS_ORIGINS: http://localhost:3000
-      INTEGRATION_MODE: mock
+      DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET must be set}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?PII_ENCRYPTION_KEY must be set}
+      WEBHOOK_SIMULATION_SECRET: ${WEBHOOK_SIMULATION_SECRET:?WEBHOOK_SIMULATION_SECRET must be set}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://sakhisetu.example.org}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      INTEGRATION_MODE: ${INTEGRATION_MODE:-mock}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/v1/health/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 3
     ports:
-      - '4000:4000'
+      - '127.0.0.1:4000:4000'
 
   web:
     build:
@@ -48,12 +72,13 @@ services:
     container_name: sakhisetu-web
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://sakhisetu.example.org/api/v1}
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
 
 volumes:
   sakhisetu_mysql_data:

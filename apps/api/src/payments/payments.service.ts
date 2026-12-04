@@ -25,7 +25,7 @@ export interface WebhookEventInput {
   providerReference?: string;
 }
 
-const MUTABLE_PAYMENT_STATUSES = ['RECORDED_PENDING_CONFIRMATION', 'CASH_RECORDED'] as const;
+const MUTABLE_PAYMENT_STATUSES = ['RECORDED_PENDING_CONFIRMATION'] as const;
 const MAX_WEBHOOK_AGE_MS = 5 * 60 * 1000;
 const MAX_FUTURE_SKEW_MS = 60 * 1000;
 
@@ -102,82 +102,101 @@ export class PaymentsService {
       }
     }
 
-    const { data, replayed } = await this.idempotency.checkOrExecute(
-      dto.idempotencyKey,
-      'POST /api/v1/payments',
-      dto,
-      async () => {
-        const dupRef = await this.prisma.payment.findUnique({
-          where: { paymentReference: dto.paymentReference },
-        });
-        if (dupRef) {
-          throw new ConflictException(`Payment reference "${dto.paymentReference}" already recorded`);
-        }
+    try {
+      const { data, replayed } = await this.idempotency.checkOrExecute(
+        dto.idempotencyKey,
+        'POST /api/v1/payments',
+        dto,
+        async () => {
+          return this.prisma.$transaction(async (tx) => {
+            const dupRef = await tx.payment.findUnique({
+              where: { paymentReference: dto.paymentReference },
+            });
+            if (dupRef) {
+              throw new ConflictException(`Payment reference "${dto.paymentReference}" already recorded`);
+            }
 
-        return this.prisma.$transaction(async (tx) => {
-          const paymentNumber = `PAY-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-          // Never auto-confirm UPI/BANK_TRANSFER merely from user entry
-          const isCash = dto.paymentMethod === 'CASH';
-          const payment = await tx.payment.create({
-            data: {
-              paymentNumber,
-              shgId: dto.shgId ?? null,
-              memberId: dto.memberId ?? null,
-              purposeType: dto.purposeType,
-              purposeRefId: dto.purposeRefId ?? null,
-              amount: dto.amount,
-              paymentMethod: dto.paymentMethod,
-              paymentReference: dto.paymentReference,
-              providerName: dto.providerName || 'SANDBOX_UPI',
-              paymentStatus: isCash ? 'CASH_RECORDED' : 'RECORDED_PENDING_CONFIRMATION',
-              verificationStatus: isCash ? 'PENDING_SUPERVISOR' : 'UNVERIFIED',
-              recordedByUserId: user.userId,
-            },
-          });
-
-          await tx.paymentReference.create({
-            data: {
-              paymentId: payment.id,
-              refType: dto.paymentMethod === 'UPI' ? 'UPI_RRN' : dto.paymentMethod === 'CASH' ? 'RECEIPT' : 'UTR',
-              refValue: dto.paymentReference,
-            },
-          });
-
-          const receiptNumber = `RCPT-PAY-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-          const receipt = await tx.receipt.create({
-            data: {
-              receiptNumber,
-              verificationCode: this.cryptoService.generateReceiptVerificationCode(`${paymentNumber}:${receiptNumber}`),
-              receiptType: 'PAYMENT',
-              paymentId: payment.id,
-              amount: dto.amount,
-              issuedByUserId: user.userId,
-            },
-          });
-
-          await this.audit.log(
-            {
-              actorUserId: user.userId,
-              actorUsername: user.username,
-              action: 'PAYMENT_RECORDED',
-              entityType: 'PAYMENT',
-              entityId: payment.id,
-              newValues: {
+            const paymentNumber = `PAY-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+            // Never auto-confirm UPI/BANK_TRANSFER merely from user entry
+            const isCash = dto.paymentMethod === 'CASH';
+            const payment = await tx.payment.create({
+              data: {
                 paymentNumber,
-                paymentReference: dto.paymentReference,
+                shgId: dto.shgId ?? null,
+                memberId: dto.memberId ?? null,
+                purposeType: dto.purposeType,
+                purposeRefId: dto.purposeRefId ?? null,
                 amount: dto.amount,
-                paymentStatus: payment.paymentStatus,
+                paymentMethod: dto.paymentMethod,
+                paymentReference: dto.paymentReference,
+                providerName: dto.providerName || 'SANDBOX_UPI',
+                paymentStatus: isCash ? 'CASH_RECORDED' : 'RECORDED_PENDING_CONFIRMATION',
+                verificationStatus: isCash ? 'PENDING_SUPERVISOR' : 'UNVERIFIED',
+                recordedByUserId: user.userId,
               },
-              requestId,
-            },
-            tx,
-          );
+            });
 
-          return { payment, receipt };
-        });
-      },
-    );
-    return { ...data, idempotentReplay: replayed };
+            await tx.paymentReference.create({
+              data: {
+                paymentId: payment.id,
+                refType: dto.paymentMethod === 'UPI' ? 'UPI_RRN' : dto.paymentMethod === 'CASH' ? 'RECEIPT' : 'UTR',
+                refValue: dto.paymentReference,
+              },
+            });
+
+            const receiptNumber = `RCPT-PAY-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+            const receipt = await tx.receipt.create({
+              data: {
+                receiptNumber,
+                verificationCode: this.cryptoService.generateReceiptVerificationCode(`${paymentNumber}:${receiptNumber}`),
+                receiptType: 'PAYMENT',
+                paymentId: payment.id,
+                amount: dto.amount,
+                issuedByUserId: user.userId,
+              },
+            });
+
+            await this.audit.log(
+              {
+                actorUserId: user.userId,
+                actorUsername: user.username,
+                action: 'PAYMENT_RECORDED',
+                entityType: 'PAYMENT',
+                entityId: payment.id,
+                newValues: {
+                  paymentNumber,
+                  paymentReference: dto.paymentReference,
+                  amount: dto.amount,
+                  paymentStatus: payment.paymentStatus,
+                },
+                requestId,
+              },
+              tx,
+            );
+
+            return { payment, receipt };
+          });
+        },
+      );
+      return { ...data, idempotentReplay: replayed };
+    } catch (err: unknown) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException(`Payment reference "${dto.paymentReference}" already recorded`);
+      }
+      throw err;
+    }
+  }
+
+  private resolveWebhookSecret(): string {
+    const mode = this.config.get<string>('INTEGRATION_MODE') || 'mock';
+    if (mode === 'authorized_live') {
+      return this.config.getOrThrow<string>('PAYMENT_WEBHOOK_SECRET');
+    }
+    if (mode === 'sandbox') {
+      const dedicated = this.config.get<string>('PAYMENT_WEBHOOK_SECRET');
+      if (dedicated) return dedicated;
+    }
+    return this.config.getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
   }
 
   verifyWebhookSignature(
@@ -217,7 +236,7 @@ export class PaymentsService {
     }
 
     const providedBuf = Buffer.from(sigMatch[1].toLowerCase(), 'hex');
-    const secret = this.config.getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
+    const secret = this.resolveWebhookSecret();
     const signedPayload = Buffer.concat([Buffer.from(`${rawTs}.`, 'utf8'), rawBody]);
     const expectedBuf = crypto.createHmac('sha256', secret).update(signedPayload).digest();
 
@@ -254,7 +273,7 @@ export class PaymentsService {
 
     const timestamp = String(Math.floor(Date.now() / 1000));
     const rawBody = Buffer.from(JSON.stringify(payload), 'utf8');
-    const secret = this.config.getOrThrow<string>('WEBHOOK_SIMULATION_SECRET');
+    const secret = this.resolveWebhookSecret();
     const signedPayload = Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), rawBody]);
     const signature = crypto.createHmac('sha256', secret).update(signedPayload).digest('hex');
 

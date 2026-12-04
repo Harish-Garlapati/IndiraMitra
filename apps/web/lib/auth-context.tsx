@@ -66,9 +66,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     const rt = getRefreshToken();
-    if (rt) {
+    if (rt || getAccessToken()) {
       try {
-        await authService.logout(rt);
+        await authService.logout(rt || undefined);
       } catch {
         // ignore network error on logout
       }

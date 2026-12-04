@@ -44,8 +44,11 @@ describe('PaymentsService Webhook Security (Adversarial Unit Suite)', () => {
     } as unknown as PrismaService;
 
     const config = {
-      getOrThrow: jest.fn(() => secret),
-      get: jest.fn(() => 'mock'),
+      getOrThrow: jest.fn((k: string) => {
+        if (k === 'WEBHOOK_SIMULATION_SECRET') return secret;
+        throw new Error(`Missing config ${k}`);
+      }),
+      get: jest.fn((k: string) => (k === 'INTEGRATION_MODE' ? 'mock' : undefined)),
     } as unknown as ConfigService;
 
     const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;

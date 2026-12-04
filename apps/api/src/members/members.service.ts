@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -337,12 +338,19 @@ export class MembersService {
     if (!member) {
       throw new NotFoundException('Member not found within your scope');
     }
+    if (member.verificationStatus !== 'PENDING') {
+      throw new ConflictException(`Member verification is already finalized (${member.verificationStatus})`);
+    }
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.member.update({
-        where: { id: memberId },
+      const claim = await tx.member.updateMany({
+        where: { id: memberId, verificationStatus: 'PENDING' },
         data: { verificationStatus: decision },
       });
+      if (claim.count === 0) {
+        throw new ConflictException('Member verification was finalized concurrently');
+      }
+      const updated = await tx.member.findUniqueOrThrow({ where: { id: memberId } });
       await tx.verificationRecord.create({
         data: {
           entityType: 'MEMBER',

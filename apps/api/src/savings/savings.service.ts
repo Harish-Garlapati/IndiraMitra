@@ -28,7 +28,7 @@ export class SavingsService {
 
   async listAccounts(user: AuthenticatedContext, shgId?: number) {
     const scopeWhere = this.geoScope.buildShgWhere(user);
-    if (this.geoScope.isOrdinaryMemberOnly(user)) {
+    if (this.geoScope.isMemberPortalUserOnly(user)) {
       return this.prisma.savingsAccount.findMany({
         where: {
           shg: scopeWhere,
@@ -71,11 +71,11 @@ export class SavingsService {
       throw new NotFoundException('SHG savings ledger not accessible in your scope');
     }
 
-    const isOrdinaryMember = this.geoScope.isOrdinaryMemberOnly(user);
+    const restrictPeerMemberData = this.geoScope.isMemberPortalUserOnly(user);
     const transactions = await this.prisma.savingsTransaction.findMany({
       where: {
         shgId,
-        ...(isOrdinaryMember ? { memberId: user.memberId ?? -1 } : {}),
+        ...(restrictPeerMemberData ? { memberId: user.memberId ?? -1 } : {}),
       },
       include: {
         member: { select: { id: true, fullName: true, systemMemberCode: true } },
@@ -95,7 +95,7 @@ export class SavingsService {
       },
       corpusAccount: shg.savingsAccounts.find((a) => a.accountScope === 'SHG_CORPUS') || null,
       memberAccounts: shg.savingsAccounts.filter(
-        (a) => a.accountScope === 'MEMBER' && (!isOrdinaryMember || a.memberId === user.memberId),
+        (a) => a.accountScope === 'MEMBER' && (!restrictPeerMemberData || a.memberId === user.memberId),
       ),
       schedules: shg.savingsSchedules,
       transactions,
@@ -218,7 +218,30 @@ export class SavingsService {
 
             const txNum = `SAVTX-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
             const auditRef = `AUD-SAV-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
-            const verificationStatus = dto.paymentMethod === 'CASH' ? 'VERIFIED' : 'PENDING';
+
+            let verificationStatus: 'VERIFIED' | 'PENDING' =
+              dto.paymentMethod === 'CASH' ? 'VERIFIED' : 'PENDING';
+            if (dto.paymentMethod === 'UPI' || dto.paymentMethod === 'BANK_TRANSFER') {
+              const linkedPayment = await tx.payment.findUnique({
+                where: { paymentReference: dto.transactionReference },
+                select: { paymentStatus: true, amount: true },
+              });
+              if (linkedPayment) {
+                if (['FAILED', 'AMOUNT_MISMATCH'].includes(linkedPayment.paymentStatus)) {
+                  throw new ConflictException(
+                    `Cannot post ${dto.paymentMethod} collection for ${linkedPayment.paymentStatus} payment "${dto.transactionReference}"`,
+                  );
+                }
+                if (linkedPayment.paymentStatus === 'CONFIRMED') {
+                  if (decimalStringToPaise(linkedPayment.amount.toString()) !== amountPaise) {
+                    throw new ConflictException(
+                      `Collection amount (${dto.amount}) does not match confirmed payment (${linkedPayment.amount.toString()})`,
+                    );
+                  }
+                  verificationStatus = 'VERIFIED';
+                }
+              }
+            }
 
             const savTx = await tx.savingsTransaction.create({
               data: {
@@ -460,6 +483,68 @@ export class SavingsService {
               status: 'POSTED',
             },
           });
+
+          // Synchronize monthly savings schedule collectedTotal with the adjustment
+          const periodMonth = origTx.transactionDate.toISOString().slice(0, 7);
+          const schedule = tx.savingsSchedule?.findUnique
+            ? await tx.savingsSchedule.findUnique({
+                where: { shgId_periodMonth: { shgId: origTx.shgId, periodMonth } },
+              })
+            : null;
+          if (schedule) {
+            const curColl = decimalStringToPaise(schedule.collectedTotal.toString());
+            const exp = decimalStringToPaise(schedule.expectedTotal.toString());
+            const nextColl = isDebit
+              ? curColl > amountPaise
+                ? curColl - amountPaise
+                : 0n
+              : curColl + amountPaise;
+            await tx.savingsSchedule.update({
+              where: { id: schedule.id },
+              data: {
+                collectedTotal: paiseToDecimalString(nextColl),
+                status: nextColl >= exp ? 'COMPLETED' : nextColl > 0n ? 'PARTIAL' : 'PENDING',
+              },
+            });
+          }
+
+          // Post balanced double-entry reversal / correction journal entry
+          const cashOrBankCode = origTx.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
+          const cashOrBank = tx.financialAccount?.findUnique
+            ? await tx.financialAccount.findUnique({ where: { code: cashOrBankCode } })
+            : null;
+          const savLiab = tx.financialAccount?.findUnique
+            ? await tx.financialAccount.findUnique({ where: { code: '2001-SAVINGS' } })
+            : null;
+          if (cashOrBank && savLiab) {
+            const je = await tx.journalEntry.create({
+              data: {
+                entryNumber: `JE-ADJ-${adjSuffix}`,
+                referenceType: 'FINANCIAL_ADJUSTMENT',
+                referenceId: adjustment.id,
+                entryDate: new Date(),
+                narration: `${dto.adjustmentType} for ${origTx.transactionNumber}: ${dto.reason}`.slice(0, 300),
+                postedByUserId: user.userId,
+              },
+            });
+            const amtStr = paiseToDecimalString(amountPaise);
+            await tx.journalEntryLine.createMany({
+              data: [
+                {
+                  journalEntryId: je.id,
+                  financialAccountId: cashOrBank.id,
+                  debit: isDebit ? '0.00' : amtStr,
+                  credit: isDebit ? amtStr : '0.00',
+                },
+                {
+                  journalEntryId: je.id,
+                  financialAccountId: savLiab.id,
+                  debit: isDebit ? amtStr : '0.00',
+                  credit: isDebit ? '0.00' : amtStr,
+                },
+              ],
+            });
+          }
 
           await this.audit.log(
             {

@@ -184,5 +184,46 @@ describe('Phase 4A Priority 4 — Access Token Revocation & Atomic Refresh Rotat
       );
       expect(secCreateTx).toHaveBeenCalled();
     });
+
+    it('temporarily locks account login when >= 10 recent failed password attempts occurred', async () => {
+      const secEventCreate = jest.fn().mockResolvedValue({ id: 1 });
+      const prisma = {
+        user: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 10,
+            username: 'member_lakshmi',
+            isActive: true,
+            deletedAt: null,
+            lastLoginAt: null,
+            passwordHash: 'hash',
+            userRoles: [],
+            geographicScopes: [],
+            member: null,
+            fieldOfficer: null,
+          }),
+        },
+        securityEvent: {
+          count: jest.fn().mockResolvedValue(10),
+          create: secEventCreate,
+        },
+      } as unknown as PrismaService;
+
+      const service = new AuthService(
+        prisma,
+        { signAsync: jest.fn() } as unknown as JwtService,
+        config,
+        { verifyPassword: jest.fn() } as unknown as CryptoService,
+        { log: jest.fn() } as unknown as AuditService,
+      );
+
+      await expect(
+        service.login({ username: 'member_lakshmi', password: 'wrong' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(secEventCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ eventType: 'ACCOUNT_LOGIN_LOCKED' }),
+        }),
+      );
+    });
   });
 });

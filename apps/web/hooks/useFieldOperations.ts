@@ -11,6 +11,7 @@ import {
 } from '@/lib/offline-queue';
 import { fieldOperationsService, type LogFieldVisitInput } from '@/services';
 import { queryKeys } from './query-keys';
+import { useAuth } from './useAuth';
 import { useToast } from './useToast';
 
 export function useFieldDashboard(enabled = true) {
@@ -24,28 +25,30 @@ export function useFieldDashboard(enabled = true) {
 
 export function useOfflineFieldQueue() {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const ownerKey = user?.publicId || 'anon';
   const { pushToast } = useToast();
   const [queue, setQueue] = useState<QueuedOfflineEntry[]>([]);
 
   useEffect(() => {
-    setQueue(listOfflineQueue());
-  }, []);
+    setQueue(listOfflineQueue(ownerKey));
+  }, [ownerKey]);
 
   const enqueueEntry = useCallback(
     (
       eventType: QueuedOfflineEntry['eventType'],
       payload: Record<string, unknown>,
     ): QueuedOfflineEntry => {
-      const entry = enqueueOfflineEntry(eventType, payload);
-      setQueue(listOfflineQueue());
+      const entry = enqueueOfflineEntry(eventType, payload, ownerKey);
+      setQueue(listOfflineQueue(ownerKey));
       return entry;
     },
-    [],
+    [ownerKey],
   );
 
   const clearSynced = useCallback(() => {
-    setQueue(clearSyncedOfflineEntries());
-  }, []);
+    setQueue(clearSyncedOfflineEntries(ownerKey));
+  }, [ownerKey]);
 
   const syncMutation = useMutation({
     mutationFn: (events: QueuedOfflineEntry[]) =>
@@ -59,11 +62,15 @@ export function useOfflineFieldQueue() {
         })),
       ),
     onSuccess: (res) => {
-      const next = updateOfflineQueueStatus(res.results || []);
+      const next = updateOfflineQueueStatus(res.results || [], ownerKey);
       setQueue(next);
+      const syncedCount = (res.results || []).filter(
+        (r) => r.status === 'SYNCED' || r.status === 'DUPLICATE_IGNORED',
+      ).length;
+      const failedCount = (res.results || []).filter((r) => r.status === 'FAILED').length;
       pushToast({
-        tone: 'success',
-        title: `Synchronized ${res.processed} field entries`,
+        tone: failedCount > 0 ? 'error' : 'success',
+        title: `Synced ${syncedCount} entries${failedCount > 0 ? `, ${failedCount} failed` : ''}`,
       });
       qc.invalidateQueries({ queryKey: queryKeys.fieldOperations.all });
     },

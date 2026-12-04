@@ -52,6 +52,13 @@ export class ReconciliationController {
     @Body(new ZodValidationPipe(resolveExceptionSchema)) body: ResolveExceptionDto,
     @Req() req: Request & { requestId?: string },
   ) {
-    return this.reconciliationService.resolveException(user, id, body.status, body.notes, req.requestId);
+    return this.reconciliationService.resolveException(
+      user,
+      id,
+      body.status,
+      body.notes,
+      req.requestId,
+      body.evidenceRef,
+    );
   }
 }

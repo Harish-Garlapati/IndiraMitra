@@ -7,7 +7,8 @@ export const runReconciliationSchema = z.object({
 
 export const resolveExceptionSchema = z.object({
   status: z.enum(['RESOLVED', 'ESCALATED']),
-  notes: z.string().trim().min(5).max(1000),
+  notes: z.string().trim().min(10, 'Resolution notes must include at least 10 characters of verification detail').max(1000),
+  evidenceRef: z.string().trim().min(3).max(120).optional(),
 });
 
 export type RunReconciliationDto = z.infer<typeof runReconciliationSchema>;

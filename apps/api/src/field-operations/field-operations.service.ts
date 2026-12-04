@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { offlineSyncEventSchema } from '@sakhisetu/validation';
 import { PrismaService } from '../database/prisma.service';
@@ -139,7 +140,7 @@ export class FieldOperationsService {
     const scopeWhere = this.geoScope.buildShgWhere(user);
     const results: {
       clientEventUuid: string;
-      status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT';
+      status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT' | 'FAILED';
       reason?: string;
     }[] = [];
 
@@ -148,24 +149,96 @@ export class FieldOperationsService {
         where: { clientEventUuid: ev.clientEventUuid },
       });
       if (existing) {
-        results.push({ clientEventUuid: ev.clientEventUuid, status: 'DUPLICATE_IGNORED' });
+        if (existing.syncStatus === 'CONFLICT') {
+          results.push({
+            clientEventUuid: ev.clientEventUuid,
+            status: 'CONFLICT',
+            reason: 'Event has an unresolved server conflict',
+          });
+        } else if (existing.syncStatus === 'REJECTED') {
+          results.push({
+            clientEventUuid: ev.clientEventUuid,
+            status: 'CONFLICT',
+            reason: 'Event was rejected during conflict resolution',
+          });
+        } else {
+          results.push({ clientEventUuid: ev.clientEventUuid, status: 'DUPLICATE_IGNORED' });
+        }
         continue;
       }
 
-      if (ev.eventType === 'SAVINGS_COLLECTION') {
-        const p = ev.payload as {
-          shgId: number;
-          memberId: number;
-          amount: string;
-          paymentMethod?: 'CASH' | 'UPI' | 'BANK_TRANSFER';
-          transactionReference: string;
-          collectionDate?: string;
-        };
-        const dupRef = await this.prisma.savingsTransaction.findUnique({
-          where: { transactionReference: p.transactionReference },
-        });
-        if (dupRef) {
-          const rec = await this.prisma.offlineSyncEvent.create({
+      try {
+        if (ev.eventType === 'SAVINGS_COLLECTION') {
+          const p = ev.payload as {
+            shgId: number;
+            memberId: number;
+            amount: string;
+            paymentMethod?: 'CASH' | 'UPI' | 'BANK_TRANSFER';
+            transactionReference: string;
+            collectionDate?: string;
+          };
+
+          const syncIdemKey = `SYNC-${ev.clientEventUuid}`;
+          const priorIdem = this.prisma.idempotencyRecord?.findUnique
+            ? await this.prisma.idempotencyRecord.findUnique({
+                where: { idempotencyKey: syncIdemKey },
+                select: { responseCode: true },
+              })
+            : null;
+          const alreadyPostedByThisEvent = priorIdem?.responseCode === 201;
+
+          if (!alreadyPostedByThisEvent) {
+            const dupRef = await this.prisma.savingsTransaction.findUnique({
+              where: { transactionReference: p.transactionReference },
+            });
+            if (dupRef) {
+              const rec = await this.prisma.offlineSyncEvent.create({
+                data: {
+                  clientEventUuid: ev.clientEventUuid,
+                  fieldOfficerId: fo.id,
+                  deviceId: ev.deviceId,
+                  eventType: ev.eventType,
+                  clientCreatedAt: new Date(ev.clientCreatedAt),
+                  payload: ev.payload as never,
+                  syncStatus: 'CONFLICT',
+                },
+              });
+              await this.prisma.syncConflict.create({
+                data: {
+                  offlineSyncEventId: rec.id,
+                  conflictReason: `Transaction reference ${p.transactionReference} already posted on server.`,
+                  serverSnapshot: {
+                    existingTxNumber: dupRef.transactionNumber,
+                    amount: dupRef.amount.toString(),
+                  },
+                  resolutionStatus: 'OPEN',
+                },
+              });
+              results.push({
+                clientEventUuid: ev.clientEventUuid,
+                status: 'CONFLICT',
+                reason: `Duplicate reference ${p.transactionReference}`,
+              });
+              continue;
+            }
+
+            await this.savingsService.recordCollection(
+              user,
+              {
+                shgId: Number(p.shgId),
+                memberId: Number(p.memberId),
+                amount: String(p.amount),
+                paymentMethod: p.paymentMethod || 'CASH',
+                transactionReference: p.transactionReference,
+                collectionDate: p.collectionDate || ev.clientCreatedAt.slice(0, 10),
+                remarks: `Offline PWA sync (${ev.deviceId})`,
+                idempotencyKey: syncIdemKey,
+              },
+              requestId,
+            );
+          }
+
+          await this.prisma.offlineSyncEvent.create({
             data: {
               clientEventUuid: ev.clientEventUuid,
               fieldOfficerId: fo.id,
@@ -173,87 +246,68 @@ export class FieldOperationsService {
               eventType: ev.eventType,
               clientCreatedAt: new Date(ev.clientCreatedAt),
               payload: ev.payload as never,
-              syncStatus: 'CONFLICT',
+              syncStatus: 'SYNCED',
+              syncedAt: new Date(),
             },
           });
-          await this.prisma.syncConflict.create({
-            data: {
-              offlineSyncEventId: rec.id,
-              conflictReason: `Transaction reference ${p.transactionReference} already posted on server.`,
-              serverSnapshot: {
-                existingTxNumber: dupRef.transactionNumber,
-                amount: dupRef.amount.toString(),
+        } else if (ev.eventType === 'FIELD_VISIT') {
+          const p = ev.payload as { shgId: number; purpose: string; notes?: string };
+          const visitShg = await this.prisma.shg.findFirst({
+            where: { AND: [scopeWhere, { id: Number(p.shgId) }] },
+            select: { id: true },
+          });
+          if (!visitShg) {
+            throw new ForbiddenException('Offline visit SHG is outside your authorized geographic scope');
+          }
+
+          await this.prisma.$transaction(async (tx) => {
+            await tx.fieldVisit.create({
+              data: {
+                fieldOfficerId: fo.id,
+                shgId: Number(p.shgId),
+                visitDate: new Date(ev.clientCreatedAt),
+                purpose: p.purpose || 'Offline field visit',
+                notes: p.notes || null,
+                status: 'COMPLETED',
+                completedAt: new Date(ev.clientCreatedAt),
               },
-              resolutionStatus: 'OPEN',
-            },
+            });
+            await tx.offlineSyncEvent.create({
+              data: {
+                clientEventUuid: ev.clientEventUuid,
+                fieldOfficerId: fo.id,
+                deviceId: ev.deviceId,
+                eventType: ev.eventType,
+                clientCreatedAt: new Date(ev.clientCreatedAt),
+                payload: ev.payload as never,
+                syncStatus: 'SYNCED',
+                syncedAt: new Date(),
+              },
+            });
           });
-          results.push({
-            clientEventUuid: ev.clientEventUuid,
-            status: 'CONFLICT',
-            reason: `Duplicate reference ${p.transactionReference}`,
-          });
+        }
+
+        await this.audit.log({
+          actorUserId: user.userId,
+          actorUsername: user.username,
+          action: 'OFFLINE_EVENT_SYNCED',
+          entityType: 'OFFLINE_SYNC_EVENT',
+          entityId: ev.clientEventUuid,
+          requestId,
+        });
+
+        results.push({ clientEventUuid: ev.clientEventUuid, status: 'SYNCED' });
+      } catch (err: unknown) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          results.push({ clientEventUuid: ev.clientEventUuid, status: 'DUPLICATE_IGNORED' });
           continue;
         }
-
-        await this.savingsService.recordCollection(
-          user,
-          {
-            shgId: Number(p.shgId),
-            memberId: Number(p.memberId),
-            amount: String(p.amount),
-            paymentMethod: p.paymentMethod || 'CASH',
-            transactionReference: p.transactionReference,
-            collectionDate: p.collectionDate || ev.clientCreatedAt.slice(0, 10),
-            remarks: `Offline PWA sync (${ev.deviceId})`,
-            idempotencyKey: `SYNC-${ev.clientEventUuid}`,
-          },
-          requestId,
-        );
-      } else if (ev.eventType === 'FIELD_VISIT') {
-        const p = ev.payload as { shgId: number; purpose: string; notes?: string };
-        const visitShg = await this.prisma.shg.findFirst({
-          where: { AND: [scopeWhere, { id: Number(p.shgId) }] },
-          select: { id: true },
-        });
-        if (!visitShg) {
-          throw new ForbiddenException('Offline visit SHG is outside your authorized geographic scope');
-        }
-        await this.prisma.fieldVisit.create({
-          data: {
-            fieldOfficerId: fo.id,
-            shgId: Number(p.shgId),
-            visitDate: new Date(ev.clientCreatedAt),
-            purpose: p.purpose || 'Offline field visit',
-            notes: p.notes || null,
-            status: 'COMPLETED',
-            completedAt: new Date(ev.clientCreatedAt),
-          },
+        results.push({
+          clientEventUuid: ev.clientEventUuid,
+          status: 'FAILED',
+          reason: err instanceof Error ? err.message : 'Offline event processing failed',
         });
       }
-
-      await this.prisma.offlineSyncEvent.create({
-        data: {
-          clientEventUuid: ev.clientEventUuid,
-          fieldOfficerId: fo.id,
-          deviceId: ev.deviceId,
-          eventType: ev.eventType,
-          clientCreatedAt: new Date(ev.clientCreatedAt),
-          payload: ev.payload as never,
-          syncStatus: 'SYNCED',
-          syncedAt: new Date(),
-        },
-      });
-
-      await this.audit.log({
-        actorUserId: user.userId,
-        actorUsername: user.username,
-        action: 'OFFLINE_EVENT_SYNCED',
-        entityType: 'OFFLINE_SYNC_EVENT',
-        entityId: ev.clientEventUuid,
-        requestId,
-      });
-
-      results.push({ clientEventUuid: ev.clientEventUuid, status: 'SYNCED' });
     }
 
     return { processed: results.length, results };
@@ -277,29 +331,84 @@ export class FieldOperationsService {
         id,
         ...(this.geoScope.hasStatewideAccess(user) ? {} : { offlineSyncEvent: { fieldOfficer: foWhere } }),
       },
-      select: { id: true },
+      include: { offlineSyncEvent: true },
     });
     if (!existing) {
       throw new NotFoundException('Sync conflict not found within your scope');
     }
+    if (existing.resolutionStatus !== 'OPEN') {
+      throw new ConflictException(`Sync conflict is already resolved (${existing.resolutionStatus})`);
+    }
+
+    const ev = existing.offlineSyncEvent;
+    if (body.resolutionStatus === 'ACCEPTED_CLIENT') {
+      if (ev.eventType === 'SAVINGS_COLLECTION') {
+        const p = ev.payload as {
+          shgId: number;
+          memberId: number;
+          amount: string;
+          paymentMethod?: 'CASH' | 'UPI' | 'BANK_TRANSFER';
+          transactionReference: string;
+          collectionDate?: string;
+        };
+        const dupRef = await this.prisma.savingsTransaction.findUnique({
+          where: { transactionReference: p.transactionReference },
+        });
+        if (dupRef) {
+          throw new ConflictException(
+            `Cannot accept client savings conflict while transaction reference "${p.transactionReference}" exists on server. Choose KEPT_SERVER or DISMISSED.`,
+          );
+        }
+        await this.savingsService.recordCollection(user, {
+          shgId: Number(p.shgId),
+          memberId: Number(p.memberId),
+          amount: String(p.amount),
+          paymentMethod: p.paymentMethod || 'CASH',
+          transactionReference: p.transactionReference,
+          collectionDate: p.collectionDate || ev.clientCreatedAt.toISOString().slice(0, 10),
+          remarks: `Conflict resolution applied (${ev.deviceId})`,
+          idempotencyKey: `SYNC-${ev.clientEventUuid}`,
+        });
+      }
+    }
 
     return this.prisma.$transaction(async (tx) => {
-      const conflict = await tx.syncConflict.update({
-        where: { id },
+      const claim = await tx.syncConflict.updateMany({
+        where: { id, resolutionStatus: 'OPEN' },
         data: {
           resolutionStatus: body.resolutionStatus,
           resolvedByUserId: user.userId,
           resolvedAt: new Date(),
         },
       });
+      if (claim.count === 0) {
+        throw new ConflictException('Sync conflict was already resolved concurrently');
+      }
+
+      if (body.resolutionStatus === 'ACCEPTED_CLIENT' && ev.eventType === 'FIELD_VISIT') {
+        const p = ev.payload as { shgId: number; purpose: string; notes?: string };
+        await tx.fieldVisit.create({
+          data: {
+            fieldOfficerId: ev.fieldOfficerId,
+            shgId: Number(p.shgId),
+            visitDate: ev.clientCreatedAt,
+            purpose: p.purpose || 'Offline field visit (conflict accepted)',
+            notes: p.notes || null,
+            status: 'COMPLETED',
+            completedAt: ev.clientCreatedAt,
+          },
+        });
+      }
+
       await tx.offlineSyncEvent.update({
-        where: { id: conflict.offlineSyncEventId },
+        where: { id: ev.id },
         data: {
-          syncStatus: body.resolutionStatus === 'KEPT_SERVER' ? 'REJECTED' : 'SYNCED',
-          syncedAt: new Date(),
+          syncStatus: body.resolutionStatus === 'ACCEPTED_CLIENT' ? 'SYNCED' : 'REJECTED',
+          syncedAt: body.resolutionStatus === 'ACCEPTED_CLIENT' ? new Date() : null,
         },
       });
-      return conflict;
+
+      return tx.syncConflict.findUniqueOrThrow({ where: { id } });
     });
   }
 }

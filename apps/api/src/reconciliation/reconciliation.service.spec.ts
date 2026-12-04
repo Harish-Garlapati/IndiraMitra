@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ReconciliationService } from './reconciliation.service';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/services/audit.service';
@@ -96,5 +96,68 @@ describe('ReconciliationService', () => {
     await expect(service.resolveException(financeUser, 999, 'RESOLVED', 'Fixed manually')).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('does not treat CASH_RECORDED or failed orphan webhooks as confirmed, and blocks overwriting RESOLVED exceptions', async () => {
+    const txMock = {
+      paymentReconciliationRun: {
+        create: jest.fn().mockResolvedValue({ id: 92, runNumber: 'REC-00000092' }),
+        update: jest.fn().mockImplementation(async ({ data }) => ({ id: 92, ...data })),
+      },
+      reconciliationItem: { create: jest.fn().mockResolvedValue({}) },
+      reconciliationException: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    };
+
+    const prisma = {
+      payment: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 1,
+            paymentNumber: 'PAY-CASH-1',
+            paymentReference: 'CASH-1',
+            amount: '500.00',
+            paymentStatus: 'CASH_RECORDED',
+          },
+        ]),
+      },
+      paymentProviderEvent: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 20,
+            paymentId: null,
+            providerEventId: 'EVT-FAIL-ORPHAN',
+            paymentRef: 'ORPHAN-FAIL',
+            eventType: 'PAYMENT_FAILED',
+            amount: '300.00',
+          },
+        ]),
+      },
+      reconciliationException: {
+        findFirst: jest.fn().mockResolvedValue({ id: 5, status: 'RESOLVED' }),
+      },
+      $transaction: jest.fn().mockImplementation(async (cb) => cb(txMock)),
+    } as unknown as PrismaService;
+
+    const audit = { log: jest.fn() } as unknown as AuditService;
+    const service = new ReconciliationService(prisma, audit, new GeographyScopeService());
+
+    const run = await service.runReconciliation(financeUser, '2026-12-01', '2026-12-05');
+    expect(run.confirmedTotal).toBe('0.00');
+    expect(run.varianceAmount).toBe('500.00');
+    expect(txMock.reconciliationException.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ exceptionType: 'UNVERIFIED_CASH' }),
+      }),
+    );
+
+    await expect(service.resolveException(financeUser, 5, 'RESOLVED', 'short')).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(
+      service.resolveException(financeUser, 5, 'ESCALATED', 'Attempt to reopen resolved item'),
+    ).rejects.toThrow(ConflictException);
   });
 });

@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../database/prisma.service';
 import { CryptoService } from '../common/services/crypto.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
 
 describe('UsersService', () => {
   const superAdminActor: AuthenticatedContext = {
@@ -16,7 +16,7 @@ describe('UsersService', () => {
   };
 
   it('prevents non-SUPER_ADMIN actors from creating SUPER_ADMIN users', async () => {
-    const service = new UsersService({} as PrismaService, {} as CryptoService);
+    const service = new UsersService({} as PrismaService, {} as CryptoService, new GeographyScopeService());
     const nonSuperActor: AuthenticatedContext = { ...superAdminActor, roles: ['HR_ADMIN'] };
 
     await expect(
@@ -25,6 +25,30 @@ describe('UsersService', () => {
         fullName: 'Rogue',
         password: 'StrongPassword123!',
         roleCode: 'SUPER_ADMIN',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      service.createUser(nonSuperActor, {
+        username: 'rogue_state',
+        fullName: 'Rogue State',
+        password: 'StrongPassword123!',
+        roleCode: 'STATE_ADMIN',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    const distAdminActor: AuthenticatedContext = {
+      ...superAdminActor,
+      roles: ['DISTRICT_ADMIN'],
+      scopes: [{ scopeLevel: 'DISTRICT', districtId: 1 }],
+    };
+    await expect(
+      service.createUser(distAdminActor, {
+        username: 'cross_dist_user',
+        fullName: 'Cross District',
+        password: 'StrongPassword123!',
+        roleCode: 'MANDAL_ADMIN',
+        districtId: 2,
       }),
     ).rejects.toThrow(ForbiddenException);
   });
@@ -49,7 +73,7 @@ describe('UsersService', () => {
     } as unknown as PrismaService;
     const crypto = { hashPassword: jest.fn().mockResolvedValue('$argon2id$hashed') } as unknown as CryptoService;
 
-    const service = new UsersService(prisma, crypto);
+    const service = new UsersService(prisma, crypto, new GeographyScopeService());
     const created = await service.createUser(superAdminActor, {
       username: 'new_mandal_admin',
       fullName: 'New Mandal Admin',

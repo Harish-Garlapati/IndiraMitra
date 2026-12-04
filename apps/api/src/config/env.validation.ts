@@ -33,6 +33,9 @@ export const apiEnvSchema = z.object({
     .string()
     .trim()
     .min(16, 'WEBHOOK_SIMULATION_SECRET must be at least 16 characters'),
+  PAYMENT_WEBHOOK_SECRET: z.string().trim().min(16).optional(),
+  ENABLE_SWAGGER: z.enum(['true', 'false']).optional(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(1),
   THROTTLE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(300),
   AUTH_THROTTLE_LIMIT: z.coerce.number().int().positive().default(25),

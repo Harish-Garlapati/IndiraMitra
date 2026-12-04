@@ -533,7 +533,7 @@ export interface SyncBatchResponse {
   processed: number;
   results: {
     clientEventUuid: string;
-    status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT';
+    status: 'SYNCED' | 'DUPLICATE_IGNORED' | 'CONFLICT' | 'FAILED';
     reason?: string;
   }[];
 }

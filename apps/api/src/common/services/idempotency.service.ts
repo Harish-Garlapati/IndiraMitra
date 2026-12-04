@@ -6,6 +6,7 @@ import { CryptoService } from './crypto.service';
 const IDEMPOTENCY_PROCESSING_CODE = 102;
 const POLL_MAX_ATTEMPTS = 30;
 const POLL_INTERVAL_MS = 80;
+const STALE_PROCESSING_LOCK_MS = 60 * 1000;
 
 @Injectable()
 export class IdempotencyService {
@@ -22,10 +23,17 @@ export class IdempotencyService {
   ): Promise<{ replayed: boolean; data: T }> {
     const requestHash = this.crypto.sha256Hex(JSON.stringify(payload));
     const now = new Date();
+    const staleLockCutoff = new Date(now.getTime() - STALE_PROCESSING_LOCK_MS);
 
-    // Purge expired record for this key before attempting atomic claim
+    // Purge expired records or abandoned 102 processing locks from crashed workers
     await this.prisma.idempotencyRecord.deleteMany({
-      where: { idempotencyKey, expiresAt: { lt: now } },
+      where: {
+        idempotencyKey,
+        OR: [
+          { expiresAt: { lt: now } },
+          { responseCode: IDEMPOTENCY_PROCESSING_CODE, createdAt: { lt: staleLockCutoff } },
+        ],
+      },
     });
 
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -91,6 +99,15 @@ export class IdempotencyService {
       }
       await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
     }
+
+    // Reclaim abandoned lock if the owning worker crashed during polling
+    await this.prisma.idempotencyRecord.deleteMany({
+      where: {
+        idempotencyKey,
+        responseCode: IDEMPOTENCY_PROCESSING_CODE,
+        createdAt: { lt: new Date(Date.now() - STALE_PROCESSING_LOCK_MS) },
+      },
+    });
 
     throw new ConflictException('Concurrent request with this idempotencyKey is currently in progress');
   }

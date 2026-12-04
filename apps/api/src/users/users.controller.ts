@@ -13,9 +13,9 @@ export class UsersController {
 
   @RequirePermissions('user:read')
   @Get('users')
-  @ApiOperation({ summary: 'List users with roles and geographic scopes (password hashes excluded)' })
-  async listUsers() {
-    return this.usersService.listUsers();
+  @ApiOperation({ summary: 'List users within authorized scope (password hashes excluded)' })
+  async listUsers(@CurrentUser() actor: AuthenticatedContext) {
+    return this.usersService.listUsers(actor);
   }
 
   @RequirePermissions('user:read')

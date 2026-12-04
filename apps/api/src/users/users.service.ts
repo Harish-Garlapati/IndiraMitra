@@ -1,8 +1,20 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
 import { CryptoService } from '../common/services/crypto.service';
-import { AuthenticatedContext } from '../common/services/geography-scope.service';
+import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
+
+const PRIVILEGED_STATEWIDE_ROLES = new Set([
+  'SUPER_ADMIN',
+  'STATE_ADMIN',
+  'FINANCE_ADMIN',
+  'LOAN_ADMIN',
+  'SCHEME_ADMIN',
+  'AUDIT_ADMIN',
+  'BUSINESS_ADMIN',
+  'HR_ADMIN',
+]);
 
 export const createUserSchema = z.object({
   username: z.string().trim().min(3).max(80),
@@ -21,11 +33,27 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
+    private readonly geoScope: GeographyScopeService,
   ) {}
 
-  async listUsers() {
+  async listUsers(actor?: AuthenticatedContext) {
+    let where: Prisma.UserWhereInput = { deletedAt: null };
+    if (actor && !this.geoScope.hasStatewideAccess(actor)) {
+      const districtIds = actor.scopes.map((s) => s.districtId).filter((v): v is number => Boolean(v));
+      const mandalIds = actor.scopes.map((s) => s.mandalId).filter((v): v is number => Boolean(v));
+      const shgIds = actor.scopes.map((s) => s.shgId).filter((v): v is number => Boolean(v));
+      const scopeFilters: Prisma.UserGeographicScopeWhereInput[] = [];
+      if (districtIds.length) scopeFilters.push({ districtId: { in: districtIds } });
+      if (mandalIds.length) scopeFilters.push({ mandalId: { in: mandalIds } });
+      if (shgIds.length) scopeFilters.push({ shgId: { in: shgIds } });
+      where =
+        scopeFilters.length > 0
+          ? { deletedAt: null, geographicScopes: { some: { OR: scopeFilters } } }
+          : { id: actor.userId };
+    }
+
     return this.prisma.user.findMany({
-      where: { deletedAt: null },
+      where,
       select: {
         id: true,
         publicId: true,
@@ -63,9 +91,25 @@ export class UsersService {
   }
 
   async createUser(actor: AuthenticatedContext, body: CreateUserDto) {
-    if (!actor.roles.includes('SUPER_ADMIN') && body.roleCode === 'SUPER_ADMIN') {
-      throw new ForbiddenException('Only SUPER_ADMIN may provision SUPER_ADMIN accounts');
+    if (!actor.roles.includes('SUPER_ADMIN') && PRIVILEGED_STATEWIDE_ROLES.has(body.roleCode)) {
+      throw new ForbiddenException('Only SUPER_ADMIN may provision privileged statewide roles');
     }
+
+    const actorStatewide = this.geoScope.hasStatewideAccess(actor);
+    if (!actorStatewide) {
+      if (!body.districtId && !body.mandalId) {
+        throw new ForbiddenException('Non-statewide administrators must specify a district or mandal scope');
+      }
+      const allowedScope = actor.scopes.some(
+        (s) =>
+          (s.scopeLevel === 'DISTRICT' && s.districtId === body.districtId) ||
+          (s.scopeLevel === 'MANDAL' && s.mandalId === body.mandalId),
+      );
+      if (!allowedScope) {
+        throw new ForbiddenException('Cannot provision user outside your assigned geographic scope');
+      }
+    }
+
     const hash = await this.crypto.hashPassword(body.password);
     const role = await this.prisma.role.findUniqueOrThrow({ where: { code: body.roleCode } });
 

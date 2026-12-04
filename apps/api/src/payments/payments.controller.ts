@@ -23,7 +23,10 @@ const webhookSchema = z.object({
   providerEventId: z.string().trim().min(4).max(120),
   eventType: z.enum(['PAYMENT_CAPTURED', 'PAYMENT_FAILED']).default('PAYMENT_CAPTURED'),
   paymentRef: z.string().trim().min(4).max(100),
-  amount: z.string().regex(/^\d+(\.\d{1,2})?$/),
+  amount: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .refine((v) => Number(v) > 0, 'Webhook amount must be greater than zero'),
   providerReference: z.string().max(120).optional(),
 });
 
@@ -71,16 +74,27 @@ export class PaymentsController {
       'Process signed payment provider webhook with mandatory raw-body HMAC-SHA256, anti-replay timestamp, and state-transition guards',
   })
   async webhook(
-    @Body(new ZodValidationPipe(webhookSchema)) body: z.infer<typeof webhookSchema>,
     @Headers('x-webhook-signature') signature: string | undefined,
     @Headers('x-webhook-timestamp') timestamp: string | undefined,
-    @Req() req: RawBodyRequest<Request> & { requestId?: string },
+    @Req() req: RawBodyRequest<Request> & { requestId?: string; body?: unknown },
   ) {
     if (!Buffer.isBuffer(req.rawBody)) {
       throw new BadRequestException('Raw request body buffer is required for webhook signature verification');
     }
+    // Verify HMAC and timestamp BEFORE validating JSON body so unauthenticated probes receive 401
+    this.paymentsService.verifyWebhookSignature(req.rawBody, signature, timestamp);
+    const parsed = webhookSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new BadRequestException({
+        message: 'Webhook validation failed',
+        errors: parsed.error.issues.map((i) => ({
+          path: i.path.join('.'),
+          message: i.message,
+        })),
+      });
+    }
     return this.paymentsService.handleSignedWebhook(
-      body,
+      parsed.data,
       req.rawBody,
       signature,
       timestamp,

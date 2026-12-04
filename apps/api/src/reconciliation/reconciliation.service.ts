@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
 import { decimalStringToPaise, paiseToDecimalString } from '@sakhisetu/shared-types';
 import { PrismaService } from '../database/prisma.service';
@@ -63,12 +63,22 @@ export class ReconciliationService {
         const pAmt = decimalStringToPaise(p.amount.toString());
         expectedPaise += pAmt;
         recordedPaise += pAmt;
-        const isConfirmed = p.paymentStatus === 'CONFIRMED' || p.paymentStatus === 'CASH_RECORDED';
-        const cAmt = isConfirmed ? pAmt : 0n;
+
+        // Only bank/gateway CONFIRMED payments count as settled confirmed funds.
+        // Unverified CASH_RECORDED stays unconfirmed until supervisor verification.
+        let cAmt = 0n;
+        if (p.paymentStatus === 'CONFIRMED') {
+          cAmt = pAmt;
+        } else if (p.paymentStatus === 'AMOUNT_MISMATCH') {
+          cAmt = events
+            .filter((ev) => ev.paymentId === p.id && (!ev.eventType || ev.eventType === 'PAYMENT_CAPTURED'))
+            .reduce((acc, ev) => acc + decimalStringToPaise(ev.amount.toString()), 0n);
+        }
+
         confirmedPaise += cAmt;
         const diff = pAmt - cAmt;
 
-        if (diff === 0n) matchedCount++;
+        if (diff === 0n && p.paymentStatus === 'CONFIRMED') matchedCount++;
         else exceptionCount++;
 
         await tx.reconciliationItem.create({
@@ -79,36 +89,47 @@ export class ReconciliationService {
             recordedAmount: paiseToDecimalString(pAmt),
             confirmedAmount: paiseToDecimalString(cAmt),
             difference: paiseToDecimalString(diff),
-            status: diff === 0n ? 'MATCHED' : 'UNMATCHED',
+            status: diff === 0n && p.paymentStatus === 'CONFIRMED' ? 'MATCHED' : 'UNMATCHED',
           },
         });
 
-        if (diff !== 0n) {
+        if (diff !== 0n || p.paymentStatus !== 'CONFIRMED') {
           const existingExc = await tx.reconciliationException.findFirst({
             where: { paymentRef: p.paymentReference, status: 'OPEN' },
           });
           if (!existingExc) {
+            const exceptionType =
+              p.paymentStatus === 'CASH_RECORDED'
+                ? 'UNVERIFIED_CASH'
+                : p.paymentStatus === 'AMOUNT_MISMATCH'
+                  ? 'AMOUNT_DIFF'
+                  : p.paymentStatus === 'FAILED'
+                    ? 'PROVIDER_FAILED'
+                    : 'UNCONFIRMED';
             await tx.reconciliationException.create({
               data: {
                 reconciliationRunId: run.id,
-                exceptionType: 'UNCONFIRMED',
+                exceptionType,
                 paymentRef: p.paymentReference,
                 expectedAmount: paiseToDecimalString(pAmt),
                 receivedAmount: paiseToDecimalString(cAmt),
                 status: 'OPEN',
-                resolutionNotes: `Pending confirmation for ${p.paymentNumber}`,
+                resolutionNotes: `Reconciliation variance (${p.paymentStatus}) for ${p.paymentNumber}`,
               },
             });
           }
         }
       }
 
-      // Flag orphan provider events not tied to any payment
+      // Flag orphan provider events not tied to any payment; only CAPTURED inflows count toward confirmedTotal
       for (const ev of events) {
         if (!ev.paymentId) {
           exceptionCount++;
           const evAmt = decimalStringToPaise(ev.amount.toString());
-          confirmedPaise += evAmt;
+          const isCaptured = !ev.eventType || ev.eventType === 'PAYMENT_CAPTURED';
+          if (isCaptured) {
+            confirmedPaise += evAmt;
+          }
           const existingExc = await tx.reconciliationException.findFirst({
             where: { paymentRef: ev.paymentRef || ev.providerEventId, status: 'OPEN' },
           });
@@ -119,9 +140,9 @@ export class ReconciliationService {
                 exceptionType: 'UNMATCHED_PAYMENT',
                 paymentRef: ev.paymentRef || ev.providerEventId,
                 expectedAmount: '0.00',
-                receivedAmount: paiseToDecimalString(evAmt),
+                receivedAmount: paiseToDecimalString(isCaptured ? evAmt : 0n),
                 status: 'OPEN',
-                resolutionNotes: 'Orphan provider event with no matching payment record',
+                resolutionNotes: `Orphan provider event (${ev.eventType || 'PAYMENT_CAPTURED'}) with no matching payment record`,
               },
             });
           }
@@ -197,7 +218,15 @@ export class ReconciliationService {
     status: 'RESOLVED' | 'ESCALATED',
     notes: string,
     requestId?: string,
+    evidenceRef?: string,
   ) {
+    const trimmedNotes = (notes || '').trim();
+    if (trimmedNotes.length < 10) {
+      throw new BadRequestException(
+        'Resolution notes must include at least 10 characters of verification detail',
+      );
+    }
+
     const exc = await this.prisma.reconciliationException.findFirst({
       where: {
         id,
@@ -205,17 +234,29 @@ export class ReconciliationService {
       },
     });
     if (!exc) throw new NotFoundException('Reconciliation exception not found');
+    if (exc.status === 'RESOLVED') {
+      throw new ConflictException('Reconciliation exception is already RESOLVED and cannot be modified');
+    }
+
+    const combinedNotes = evidenceRef
+      ? `[Ref: ${evidenceRef.trim()}] ${trimmedNotes}`
+      : trimmedNotes;
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.reconciliationException.update({
-        where: { id },
+      const claim = await tx.reconciliationException.updateMany({
+        where: { id, status: { in: ['OPEN', 'ESCALATED'] } },
         data: {
           status,
-          resolutionNotes: notes,
+          resolutionNotes: combinedNotes,
           resolvedByUserId: user.userId,
           resolvedAt: new Date(),
         },
       });
+      if (claim.count === 0) {
+        throw new ConflictException('Reconciliation exception was finalized concurrently');
+      }
+      const updated = await tx.reconciliationException.findUniqueOrThrow({ where: { id } });
+
       await this.audit.log(
         {
           actorUserId: user.userId,
@@ -223,7 +264,9 @@ export class ReconciliationService {
           action: `RECONCILIATION_EXCEPTION_${status}`,
           entityType: 'RECONCILIATION_EXCEPTION',
           entityId: id,
-          reason: notes,
+          previousValues: { status: exc.status, resolutionNotes: exc.resolutionNotes },
+          newValues: { status, resolutionNotes: combinedNotes },
+          reason: combinedNotes,
           requestId,
         },
         tx,

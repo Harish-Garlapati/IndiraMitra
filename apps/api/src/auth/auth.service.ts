@@ -54,6 +54,33 @@ export class AuthService {
       throw new UnauthorizedException('Invalid username or password');
     }
 
+    const lockoutWindowStart = new Date(Date.now() - 15 * 60 * 1000);
+    const sinceDate =
+      user.lastLoginAt && user.lastLoginAt > lockoutWindowStart
+        ? user.lastLoginAt
+        : lockoutWindowStart;
+    const recentFailures = await this.prisma.securityEvent.count({
+      where: {
+        userId: user.id,
+        eventType: 'LOGIN_FAILED_BAD_PASSWORD',
+        createdAt: { gte: sinceDate },
+      },
+    });
+    if (recentFailures >= 10) {
+      await this.prisma.securityEvent.create({
+        data: {
+          userId: user.id,
+          eventType: 'ACCOUNT_LOGIN_LOCKED',
+          severity: 'WARN',
+          ipAddress: params.ipAddress ?? null,
+          details: { username: params.username, recentFailures },
+        },
+      });
+      throw new ForbiddenException(
+        'Account temporarily locked due to repeated failed login attempts. Please wait 15 minutes.',
+      );
+    }
+
     const valid = await this.cryptoService.verifyPassword(user.passwordHash, params.password);
     if (!valid) {
       await this.prisma.securityEvent.create({
@@ -210,6 +237,11 @@ export class AuthService {
       await tx.refreshToken.update({
         where: { id: existing.id },
         data: { replacedByTokenId: nextRecord.id },
+      });
+
+      await tx.loginSession.updateMany({
+        where: { userId: existing.userId, familyId: existing.familyId, endedAt: null },
+        data: { lastSeenAt: now },
       });
 
       return { conflict: false as const };
