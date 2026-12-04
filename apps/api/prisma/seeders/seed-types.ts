@@ -33,7 +33,9 @@ export interface OrganizationsSeedContext {
   accBankId: number;
   accSavingsLiabId: number;
   accLoanAssetId: number;
+  accExtLoanLiabId: number;
   accIntIncomeId: number;
+  accFeeIncomeId: number;
 }
 
 export interface SeededShgSummary {

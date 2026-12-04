@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as crypto from 'node:crypto';
 import { z } from 'zod';
@@ -14,7 +8,8 @@ import { PrismaService } from '../database/prisma.service';
 import { CryptoService } from '../common/services/crypto.service';
 import { AuditService } from '../common/services/audit.service';
 import { IdempotencyService } from '../common/services/idempotency.service';
-import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
+import { GeographyScopeService, AuthenticatedContext } from '../common/services/geography-scope.service';
+import { postBalancedJournalEntry } from '../common/services/ledger.service';
 
 @Injectable()
 export class SavingsService {
@@ -293,39 +288,28 @@ export class SavingsService {
               });
             }
 
-            // Double-entry Journal Posting
-            const cashOrBank = await tx.financialAccount.findUnique({
-              where: { code: dto.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK' },
-            });
-            const savLiab = await tx.financialAccount.findUnique({ where: { code: '2001-SAVINGS' } });
-            if (cashOrBank && savLiab) {
-              const je = await tx.journalEntry.create({
-                data: {
-                  entryNumber: `JE-SAV-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
-                  referenceType: 'SAVINGS_TRANSACTION',
-                  referenceId: savTx.id,
-                  entryDate: new Date(dto.collectionDate),
-                  narration: `Savings deposit ${txNum} (${dto.paymentMethod})`,
-                  postedByUserId: user.userId,
+            // Double-entry Journal Posting via unified atomic ledger helper
+            const cashOrBankCode = dto.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
+            await postBalancedJournalEntry(tx, {
+              entryNumber: `JE-SAV-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
+              referenceType: 'SAVINGS_TRANSACTION',
+              referenceId: savTx.id,
+              entryDate: new Date(dto.collectionDate),
+              narration: `Savings deposit ${txNum} (${dto.paymentMethod})`,
+              postedByUserId: user.userId,
+              lines: [
+                {
+                  accountCode: cashOrBankCode,
+                  debitPaise: amountPaise,
+                  memo: `${dto.paymentMethod} receipt`,
                 },
-              });
-              await tx.journalEntryLine.createMany({
-                data: [
-                  {
-                    journalEntryId: je.id,
-                    financialAccountId: cashOrBank.id,
-                    debit: paiseToDecimalString(amountPaise),
-                    credit: '0.00',
-                  },
-                  {
-                    journalEntryId: je.id,
-                    financialAccountId: savLiab.id,
-                    debit: '0.00',
-                    credit: paiseToDecimalString(amountPaise),
-                  },
-                ],
-              });
-            }
+                {
+                  accountCode: '2001-SAVINGS',
+                  creditPaise: amountPaise,
+                  memo: 'Member savings liability',
+                },
+              ],
+            });
 
             await this.audit.log(
               {
@@ -398,6 +382,9 @@ export class SavingsService {
           if (!origTx) {
             throw new NotFoundException('Original savings transaction not found');
           }
+          if (dto.adjustmentType === 'REVERSAL' && origTx.transactionType !== 'DEPOSIT') {
+            throw new BadRequestException('Only original DEPOSIT transactions can be reversed');
+          }
           if (dto.adjustmentType === 'REVERSAL' && origTx.isReversed) {
             throw new ConflictException('Transaction has already been reversed');
           }
@@ -418,11 +405,24 @@ export class SavingsService {
           const isDebit = dto.adjustmentType === 'REVERSAL' || dto.adjustmentType === 'CORRECTION_DEBIT';
           const memBal = decimalStringToPaise(memberAcc.currentBalance.toString());
           const corpBal = decimalStringToPaise(corpusAcc.currentBalance.toString());
+          const memDeposited = decimalStringToPaise(
+            (memberAcc.totalDeposited ?? memberAcc.currentBalance).toString(),
+          );
+          const corpDeposited = decimalStringToPaise(
+            (corpusAcc.totalDeposited ?? corpusAcc.currentBalance).toString(),
+          );
 
           const nextMemBal = isDebit ? memBal - amountPaise : memBal + amountPaise;
           const nextCorpBal = isDebit ? corpBal - amountPaise : corpBal + amountPaise;
+          const nextMemDeposited = isDebit ? memDeposited - amountPaise : memDeposited + amountPaise;
+          const nextCorpDeposited = isDebit ? corpDeposited - amountPaise : corpDeposited + amountPaise;
 
-          if (nextMemBal < 0n || nextCorpBal < 0n) {
+          if (
+            nextMemBal < 0n ||
+            nextCorpBal < 0n ||
+            nextMemDeposited < 0n ||
+            nextCorpDeposited < 0n
+          ) {
             throw new BadRequestException('Insufficient balance to post reversal or debit adjustment');
           }
 
@@ -430,6 +430,7 @@ export class SavingsService {
             where: { id: memberAcc.id, version: memberAcc.version },
             data: {
               currentBalance: paiseToDecimalString(nextMemBal),
+              totalDeposited: paiseToDecimalString(nextMemDeposited),
               version: { increment: 1 },
             },
           });
@@ -439,6 +440,7 @@ export class SavingsService {
             where: { id: corpusAcc.id, version: corpusAcc.version },
             data: {
               currentBalance: paiseToDecimalString(nextCorpBal),
+              totalDeposited: paiseToDecimalString(nextCorpDeposited),
               version: { increment: 1 },
             },
           });
@@ -516,41 +518,28 @@ export class SavingsService {
 
           // Post balanced double-entry reversal / correction journal entry
           const cashOrBankCode = origTx.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
-          const cashOrBank = tx.financialAccount?.findUnique
-            ? await tx.financialAccount.findUnique({ where: { code: cashOrBankCode } })
-            : null;
-          const savLiab = tx.financialAccount?.findUnique
-            ? await tx.financialAccount.findUnique({ where: { code: '2001-SAVINGS' } })
-            : null;
-          if (cashOrBank && savLiab) {
-            const je = await tx.journalEntry.create({
-              data: {
-                entryNumber: `JE-ADJ-${adjSuffix}`,
-                referenceType: 'FINANCIAL_ADJUSTMENT',
-                referenceId: adjustment.id,
-                entryDate: new Date(),
-                narration: `${dto.adjustmentType} for ${origTx.transactionNumber}: ${dto.reason}`.slice(0, 300),
-                postedByUserId: user.userId,
+          await postBalancedJournalEntry(tx, {
+            entryNumber: `JE-ADJ-${adjSuffix}`,
+            referenceType: 'FINANCIAL_ADJUSTMENT',
+            referenceId: adjustment.id,
+            entryDate: new Date(),
+            narration: `${dto.adjustmentType} for ${origTx.transactionNumber}: ${dto.reason}`,
+            postedByUserId: user.userId,
+            lines: [
+              {
+                accountCode: cashOrBankCode,
+                debitPaise: isDebit ? 0n : amountPaise,
+                creditPaise: isDebit ? amountPaise : 0n,
+                memo: `${dto.adjustmentType} cash/bank offset`,
               },
-            });
-            const amtStr = paiseToDecimalString(amountPaise);
-            await tx.journalEntryLine.createMany({
-              data: [
-                {
-                  journalEntryId: je.id,
-                  financialAccountId: cashOrBank.id,
-                  debit: isDebit ? '0.00' : amtStr,
-                  credit: isDebit ? amtStr : '0.00',
-                },
-                {
-                  journalEntryId: je.id,
-                  financialAccountId: savLiab.id,
-                  debit: isDebit ? amtStr : '0.00',
-                  credit: isDebit ? '0.00' : amtStr,
-                },
-              ],
-            });
-          }
+              {
+                accountCode: '2001-SAVINGS',
+                debitPaise: isDebit ? amountPaise : 0n,
+                creditPaise: isDebit ? 0n : amountPaise,
+                memo: `${dto.adjustmentType} member savings adjustment`,
+              },
+            ],
+          });
 
           await this.audit.log(
             {

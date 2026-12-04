@@ -58,10 +58,20 @@ export async function seedOrganizations(
     update: {},
     create: { code: '1101-LOANS', name: 'Member Loan Receivable (Demo)', accountType: 'ASSET' },
   });
+  const accExtLoanLiab = await prisma.financialAccount.upsert({
+    where: { code: '2101-EXT-LOANS' },
+    update: {},
+    create: { code: '2101-EXT-LOANS', name: 'External Borrowings Payable (Demo)', accountType: 'LIABILITY' },
+  });
   const accIntIncome = await prisma.financialAccount.upsert({
     where: { code: '4001-INT' },
     update: {},
     create: { code: '4001-INT', name: 'Loan Interest Income (Demo)', accountType: 'INCOME' },
+  });
+  const accFeeIncome = await prisma.financialAccount.upsert({
+    where: { code: '4002-FEES' },
+    update: {},
+    create: { code: '4002-FEES', name: 'Loan Fee & Penalty Income (Demo)', accountType: 'INCOME' },
   });
 
   return {
@@ -70,6 +80,8 @@ export async function seedOrganizations(
     accBankId: accBank.id,
     accSavingsLiabId: accSavingsLiab.id,
     accLoanAssetId: accLoanAsset.id,
+    accExtLoanLiabId: accExtLoanLiab.id,
     accIntIncomeId: accIntIncome.id,
+    accFeeIncomeId: accFeeIncome.id,
   };
 }

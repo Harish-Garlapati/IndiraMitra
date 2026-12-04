@@ -15,6 +15,7 @@ import { CryptoService } from '../common/services/crypto.service';
 import { AuditService } from '../common/services/audit.service';
 import { IdempotencyService } from '../common/services/idempotency.service';
 import { AuthenticatedContext, GeographyScopeService } from '../common/services/geography-scope.service';
+import { postBalancedJournalEntry } from '../common/services/ledger.service';
 import { allocateRepaymentAcrossEmis, generateLoanEmiSchedule } from './loan-math';
 
 @Injectable()
@@ -412,40 +413,36 @@ export class LoansService {
         })),
       });
 
-      // Double-entry Journal Posting for Loan Disbursement (DR Loan Receivable / CR Cash or Bank)
-      const disbFundingCode = mode === 'INTERNAL_CASH' ? '1001-CASH' : '1002-BANK';
-      const [loanAssetAcc, fundingAcc] = await Promise.all([
-        tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '1101-LOANS' } }) : null,
-        tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: disbFundingCode } }) : null,
-      ]);
-      if (loanAssetAcc && fundingAcc) {
-        const je = await tx.journalEntry.create({
-          data: {
-            entryNumber: `JE-DISB-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
-            referenceType: 'LOAN_DISBURSEMENT',
-            referenceId: disbursement.id,
-            entryDate: start,
-            narration: `Loan disbursement ${loan.loanNumber} (${mode})`,
-            postedByUserId: user.userId,
+      // Double-entry Journal Posting for Loan Disbursement
+      // INTERNAL_SHG loans reduce SHG Cash/Bank asset; external lender loans recognize External Borrowings Payable (2101-EXT-LOANS)
+      const isInternalShg = loan.lenderCategory === 'INTERNAL_SHG';
+      const disbFundingCode = isInternalShg
+        ? mode === 'INTERNAL_CASH'
+          ? '1001-CASH'
+          : '1002-BANK'
+        : '2101-EXT-LOANS';
+      await postBalancedJournalEntry(tx, {
+        entryNumber: `JE-DISB-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
+        referenceType: 'LOAN_DISBURSEMENT',
+        referenceId: disbursement.id,
+        entryDate: start,
+        narration: `Loan disbursement ${loan.loanNumber} (${loan.lenderCategory}/${mode})`,
+        postedByUserId: user.userId,
+        lines: [
+          {
+            accountCode: '1101-LOANS',
+            debitPaise: decimalStringToPaise(schedulePlan.totalPrincipal),
+            memo: 'Member loan receivable recognition',
           },
-        });
-        await tx.journalEntryLine.createMany({
-          data: [
-            {
-              journalEntryId: je.id,
-              financialAccountId: loanAssetAcc.id,
-              debit: schedulePlan.totalPrincipal,
-              credit: '0.00',
-            },
-            {
-              journalEntryId: je.id,
-              financialAccountId: fundingAcc.id,
-              debit: '0.00',
-              credit: schedulePlan.totalPrincipal,
-            },
-          ],
-        });
-      }
+          {
+            accountCode: disbFundingCode,
+            creditPaise: decimalStringToPaise(schedulePlan.totalPrincipal),
+            memo: isInternalShg
+              ? `Internal corpus ${mode} disbursement`
+              : `External lender funding (${loan.lenderCategory})`,
+          },
+        ],
+      });
 
       await this.audit.log(
         {
@@ -655,56 +652,51 @@ export class LoansService {
             });
           }
 
-          // Double-entry Journal Posting for Loan Repayment (DR Cash/Bank / CR Loan Receivable + CR Interest Income)
+          // Double-entry Journal Posting for Loan Repayment: strictly separate Principal (1101-LOANS), Interest (4001-INT), and Fees (4002-FEES)
           const cashOrBankCode = dto.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
-          const [cashOrBankAcc, loanAssetAcc, intIncomeAcc] = await Promise.all([
-            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: cashOrBankCode } }) : null,
-            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '1101-LOANS' } }) : null,
-            tx.financialAccount?.findUnique ? tx.financialAccount.findUnique({ where: { code: '4001-INT' } }) : null,
-          ]);
-          if (cashOrBankAcc && loanAssetAcc && intIncomeAcc) {
-            const je = await tx.journalEntry.create({
-              data: {
-                entryNumber: `JE-REP-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
-                referenceType: 'LOAN_REPAYMENT',
-                referenceId: repayment.id,
-                entryDate: new Date(dto.repaymentDate),
-                narration: `Loan repayment ${repaymentNumber} on ${loan.loanNumber} (${dto.paymentMethod})`,
-                postedByUserId: user.userId,
-              },
-            });
-            const jeLines: {
-              journalEntryId: number;
-              financialAccountId: number;
-              debit: string;
-              credit: string;
-            }[] = [
-              {
-                journalEntryId: je.id,
-                financialAccountId: cashOrBankAcc.id,
-                debit: paiseToDecimalString(amountPaise),
-                credit: '0.00',
-              },
-            ];
-            if (allocResult.totalPrincipalPaise > 0n) {
-              jeLines.push({
-                journalEntryId: je.id,
-                financialAccountId: loanAssetAcc.id,
-                debit: '0.00',
-                credit: paiseToDecimalString(allocResult.totalPrincipalPaise),
-              });
-            }
-            const incomeAndFeePaise = allocResult.totalInterestPaise + allocResult.totalFeePaise;
-            if (incomeAndFeePaise > 0n) {
-              jeLines.push({
-                journalEntryId: je.id,
-                financialAccountId: intIncomeAcc.id,
-                debit: '0.00',
-                credit: paiseToDecimalString(incomeAndFeePaise),
-              });
-            }
-            await tx.journalEntryLine.createMany({ data: jeLines });
-          }
+          const repaymentLines = [
+            {
+              accountCode: cashOrBankCode,
+              debitPaise: amountPaise,
+              memo: `${dto.paymentMethod} EMI collection`,
+            },
+            ...(allocResult.totalPrincipalPaise > 0n
+              ? [
+                  {
+                    accountCode: '1101-LOANS',
+                    creditPaise: allocResult.totalPrincipalPaise,
+                    memo: 'Loan principal recovered',
+                  },
+                ]
+              : []),
+            ...(allocResult.totalInterestPaise > 0n
+              ? [
+                  {
+                    accountCode: '4001-INT',
+                    creditPaise: allocResult.totalInterestPaise,
+                    memo: 'Loan interest income',
+                  },
+                ]
+              : []),
+            ...(allocResult.totalFeePaise > 0n
+              ? [
+                  {
+                    accountCode: '4002-FEES',
+                    creditPaise: allocResult.totalFeePaise,
+                    memo: 'Loan fee & penalty income',
+                  },
+                ]
+              : []),
+          ];
+          await postBalancedJournalEntry(tx, {
+            entryNumber: `JE-REP-${crypto.randomUUID().slice(0, 12).toUpperCase()}`,
+            referenceType: 'LOAN_REPAYMENT',
+            referenceId: repayment.id,
+            entryDate: new Date(dto.repaymentDate),
+            narration: `Loan repayment ${repaymentNumber} on ${loan.loanNumber} (${dto.paymentMethod})`,
+            postedByUserId: user.userId,
+            lines: repaymentLines,
+          });
 
           await this.audit.log(
             {

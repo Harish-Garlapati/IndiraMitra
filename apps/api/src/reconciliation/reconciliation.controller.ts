@@ -8,6 +8,7 @@ import {
   runReconciliationSchema,
 } from './dto/reconciliation.dto';
 import { ReconciliationService } from './reconciliation.service';
+import { LedgerReconciliationService } from './ledger-reconciliation.service';
 import { CurrentUser, RequirePermissions } from '../common/decorators/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthenticatedContext } from '../common/services/geography-scope.service';
@@ -16,7 +17,20 @@ import { AuthenticatedContext } from '../common/services/geography-scope.service
 @ApiBearerAuth()
 @Controller('reconciliation')
 export class ReconciliationController {
-  constructor(private readonly reconciliationService: ReconciliationService) {}
+  constructor(
+    private readonly reconciliationService: ReconciliationService,
+    private readonly ledgerReconciliationService: LedgerReconciliationService,
+  ) {}
+
+  @RequirePermissions('payment:reconcile')
+  @Get('ledger-audit')
+  @ApiOperation({
+    summary:
+      'Run read-only, non-mutating double-entry GL and subledger reconciliation audit across savings, loans, journals, financial accounts, payments, and reversals',
+  })
+  async ledgerAudit(@CurrentUser() user: AuthenticatedContext, @Query('shgId') shgId?: string) {
+    return this.ledgerReconciliationService.auditLedger(user, shgId ? Number(shgId) : undefined);
+  }
 
   @RequirePermissions('payment:reconcile')
   @Get('runs')
