@@ -290,6 +290,17 @@ describe('Phase 4D — LedgerService, Reversal Parity & LedgerReconciliationServ
       expect(
         report.discrepancies.some((d) => d.checkType === 'PAYMENT_SETTLEMENT_PARITY' && d.status === 'MISMATCH'),
       ).toBe(true);
+      expect(report.collectionsBreakdown.failedCollections).toEqual({ count: 1, amount: '500.00' });
+      expect(report.discrepancies[0]).toEqual(
+        expect.objectContaining({
+          sourceRecord: expect.any(String),
+          account: expect.any(String),
+          expectedAmount: expect.any(String),
+          actualAmount: expect.any(String),
+          difference: expect.any(String),
+          status: expect.any(String),
+        }),
+      );
     });
 
     it('forbids non-statewide administrator from unscoped global ledger audit', async () => {

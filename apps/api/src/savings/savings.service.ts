@@ -516,8 +516,21 @@ export class SavingsService {
             });
           }
 
-          // Post balanced double-entry reversal / correction journal entry
-          const cashOrBankCode = origTx.paymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
+          // Trace original underlying payment method if adjusting a prior adjustment record
+          let effectivePaymentMethod = origTx.paymentMethod;
+          if (effectivePaymentMethod === 'ADJUSTMENT' && tx.financialAdjustment?.findFirst) {
+            const parentAdj = await tx.financialAdjustment.findFirst({
+              where: {
+                originalTransaction: { savingsAccountId: origTx.savingsAccountId },
+                adjustmentNumber: origTx.transactionNumber.replace(/^ADJTX-/, 'ADJ-'),
+              },
+              include: { originalTransaction: { select: { paymentMethod: true } } },
+            });
+            if (parentAdj?.originalTransaction?.paymentMethod) {
+              effectivePaymentMethod = parentAdj.originalTransaction.paymentMethod;
+            }
+          }
+          const cashOrBankCode = effectivePaymentMethod === 'CASH' ? '1001-CASH' : '1002-BANK';
           await postBalancedJournalEntry(tx, {
             entryNumber: `JE-ADJ-${adjSuffix}`,
             referenceType: 'FINANCIAL_ADJUSTMENT',

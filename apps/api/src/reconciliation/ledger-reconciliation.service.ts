@@ -28,12 +28,24 @@ export type LedgerDiscrepancyStatus =
 export interface LedgerAuditDiscrepancy {
   checkType: LedgerCheckType;
   accountIdentifier: string;
+  account?: string;
   expectedBalance: string;
+  expectedAmount?: string;
   actualBalance: string;
+  actualAmount?: string;
   difference: string;
+  sourceRecord?: string;
   sourceRecords: string[];
   status: LedgerDiscrepancyStatus;
   resolutionReference: string | null;
+}
+
+export interface CollectionsClassificationBreakdown {
+  pendingCollections: { count: number; amount: string };
+  confirmedCollections: { count: number; amount: string };
+  failedCollections: { count: number; amount: string };
+  reversedCollections: { count: number; amount: string };
+  availableFunds: string;
 }
 
 export interface LedgerAuditReport {
@@ -50,6 +62,7 @@ export interface LedgerAuditReport {
     totalDiscrepancies: number;
     byStatus: Record<string, number>;
   };
+  collectionsBreakdown: CollectionsClassificationBreakdown;
   financialAccountAudit: LedgerAuditDiscrepancy[];
   discrepancies: LedgerAuditDiscrepancy[];
 }
@@ -617,6 +630,59 @@ export class LedgerReconciliationService {
       byStatus[d.status] = (byStatus[d.status] ?? 0) + 1;
     }
 
+    // Distinct breakdown of Pending vs Confirmed vs Failed vs Reversed vs Available Funds (without altering Policy B behavior)
+    let pendingCount = 0;
+    let pendingPaise = 0n;
+    let confirmedCount = 0;
+    let confirmedPaise = 0n;
+    let failedCount = 0;
+    let failedPaise = 0n;
+    let reversedCount = 0;
+    let reversedPaise = 0n;
+    let netCorrectionsPaise = 0n;
+
+    for (const st of savingsTransactions) {
+      const amtPaise = decimalStringToPaise(st.amount.toString());
+      if (st.transactionType === 'REVERSAL') {
+        reversedCount++;
+        reversedPaise += amtPaise < 0n ? -amtPaise : amtPaise;
+        continue;
+      }
+      if (st.transactionType === 'CORRECTION_CREDIT' || st.transactionType === 'CORRECTION_DEBIT') {
+        netCorrectionsPaise += amtPaise;
+        continue;
+      }
+      if (st.transactionType === 'DEPOSIT') {
+        const linked = payByRef.get(st.transactionReference);
+        if (linked && ['FAILED', 'AMOUNT_MISMATCH'].includes(linked.paymentStatus)) {
+          failedCount++;
+          failedPaise += amtPaise;
+        } else if (st.verificationStatus !== 'VERIFIED') {
+          pendingCount++;
+          pendingPaise += amtPaise;
+        } else {
+          confirmedCount++;
+          confirmedPaise += amtPaise;
+        }
+      }
+    }
+    const rawAvailable = confirmedPaise - reversedPaise + netCorrectionsPaise;
+    const collectionsBreakdown: CollectionsClassificationBreakdown = {
+      pendingCollections: { count: pendingCount, amount: paiseToDecimalString(pendingPaise) },
+      confirmedCollections: { count: confirmedCount, amount: paiseToDecimalString(confirmedPaise) },
+      failedCollections: { count: failedCount, amount: paiseToDecimalString(failedPaise) },
+      reversedCollections: { count: reversedCount, amount: paiseToDecimalString(reversedPaise) },
+      availableFunds: paiseToDecimalString(rawAvailable >= 0n ? rawAvailable : 0n),
+    };
+
+    const normalizeItem = (d: LedgerAuditDiscrepancy): LedgerAuditDiscrepancy => ({
+      ...d,
+      sourceRecord: d.sourceRecords[0] ?? d.accountIdentifier,
+      account: d.accountIdentifier,
+      expectedAmount: d.expectedBalance,
+      actualAmount: d.actualBalance,
+    });
+
     return {
       executedAt: new Date().toISOString(),
       scope: { statewide: isStatewide && !shgId, shgId: shgId ?? null },
@@ -631,8 +697,9 @@ export class LedgerReconciliationService {
         totalDiscrepancies: discrepancies.length,
         byStatus,
       },
-      financialAccountAudit,
-      discrepancies,
+      collectionsBreakdown,
+      financialAccountAudit: financialAccountAudit.map(normalizeItem),
+      discrepancies: discrepancies.map(normalizeItem),
     };
   }
 }

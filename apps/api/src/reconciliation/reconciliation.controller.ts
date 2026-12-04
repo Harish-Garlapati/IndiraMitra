@@ -1,14 +1,17 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import {
+  ApplyHistoricalMigrationDto,
   ResolveExceptionDto,
   RunReconciliationDto,
+  applyHistoricalMigrationSchema,
   resolveExceptionSchema,
   runReconciliationSchema,
 } from './dto/reconciliation.dto';
 import { ReconciliationService } from './reconciliation.service';
 import { LedgerReconciliationService } from './ledger-reconciliation.service';
+import { HistoricalMigrationService } from './historical-migration.service';
 import { CurrentUser, RequirePermissions } from '../common/decorators/auth.decorators';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AuthenticatedContext } from '../common/services/geography-scope.service';
@@ -20,6 +23,7 @@ export class ReconciliationController {
   constructor(
     private readonly reconciliationService: ReconciliationService,
     private readonly ledgerReconciliationService: LedgerReconciliationService,
+    private readonly historicalMigrationService: HistoricalMigrationService,
   ) {}
 
   @RequirePermissions('payment:reconcile')
@@ -30,6 +34,47 @@ export class ReconciliationController {
   })
   async ledgerAudit(@CurrentUser() user: AuthenticatedContext, @Query('shgId') shgId?: string) {
     return this.ledgerReconciliationService.auditLedger(user, shgId ? Number(shgId) : undefined);
+  }
+
+  @RequirePermissions('payment:reconcile')
+  @Get('historical-dry-run')
+  @ApiOperation({
+    summary:
+      'Generate strictly read-only Phase 4E historical journal reconstruction dry-run manifest (JSON or CSV) with balance comparison; performs zero DB writes',
+  })
+  async historicalDryRun(
+    @Query('format') format?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    const manifest = await this.historicalMigrationService.generateDryRunManifest();
+    if (format === 'csv' && res) {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="sakhisetu-historical-manifest-${manifest.manifestHash.slice(0, 10)}.csv"`,
+      );
+      return this.historicalMigrationService.manifestToCsv(manifest);
+    }
+    return manifest;
+  }
+
+  @RequirePermissions('settings:manage')
+  @Post('historical-apply')
+  @ApiOperation({
+    summary:
+      'Execute explicitly approved Phase 4E historical journal reconstruction and balance rebuild (requires ALLOW_HISTORICAL_LEDGER_APPLY=true + matching manifestHash)',
+  })
+  async historicalApply(
+    @CurrentUser() user: AuthenticatedContext,
+    @Body(new ZodValidationPipe(applyHistoricalMigrationSchema)) body: ApplyHistoricalMigrationDto,
+    @Req() req: Request & { requestId?: string },
+  ) {
+    return this.historicalMigrationService.applyApprovedMigration(user, {
+      approved: body.approved,
+      approvalReference: body.approvalReference,
+      expectedManifestHash: body.expectedManifestHash,
+      requestId: req.requestId,
+    });
   }
 
   @RequirePermissions('payment:reconcile')

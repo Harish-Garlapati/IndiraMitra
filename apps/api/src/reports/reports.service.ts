@@ -130,6 +130,58 @@ export class ReportsService {
     const districtPerformance = this.buildDistrictPerformance(shgs, loans);
     const loanPortfolioByCategory = this.buildLoanPortfolioByCategory(loans);
 
+    // Non-mutating collections status classification (Pending vs Confirmed vs Failed vs Reversed vs Available)
+    let collectionsBreakdown = {
+      pendingCollections: '0.00',
+      confirmedCollections: '0.00',
+      failedCollections: '0.00',
+      reversedCollections: '0.00',
+      availableFunds: paiseToDecimalString(totalSavingsPaise),
+    };
+    if (this.prisma.savingsTransaction?.findMany && this.prisma.payment?.findMany) {
+      const [savTxs, scopedPays] = await Promise.all([
+        this.prisma.savingsTransaction.findMany({
+          where: { shg: shgFilter },
+          select: { transactionType: true, verificationStatus: true, transactionReference: true, amount: true },
+        }),
+        this.prisma.payment.findMany({
+          where: { shg: shgFilter },
+          select: { paymentReference: true, paymentStatus: true },
+        }),
+      ]);
+      const payStatusMap = new Map(scopedPays.map((p) => [p.paymentReference, p.paymentStatus]));
+      let pend = 0n;
+      let conf = 0n;
+      let fail = 0n;
+      let rev = 0n;
+      let corr = 0n;
+      for (const st of savTxs) {
+        const amt = decimalStringToPaise(st.amount.toString());
+        if (st.transactionType === 'REVERSAL') {
+          rev += amt < 0n ? -amt : amt;
+        } else if (st.transactionType === 'CORRECTION_CREDIT' || st.transactionType === 'CORRECTION_DEBIT') {
+          corr += amt;
+        } else if (st.transactionType === 'DEPOSIT') {
+          const pStatus = payStatusMap.get(st.transactionReference);
+          if (pStatus && ['FAILED', 'AMOUNT_MISMATCH'].includes(pStatus)) {
+            fail += amt;
+          } else if (st.verificationStatus !== 'VERIFIED') {
+            pend += amt;
+          } else {
+            conf += amt;
+          }
+        }
+      }
+      const avail = conf - rev + corr;
+      collectionsBreakdown = {
+        pendingCollections: paiseToDecimalString(pend),
+        confirmedCollections: paiseToDecimalString(conf),
+        failedCollections: paiseToDecimalString(fail),
+        reversedCollections: paiseToDecimalString(rev),
+        availableFunds: paiseToDecimalString(avail >= 0n ? avail : 0n),
+      };
+    }
+
     return {
       isDemoData: true,
       kpis: {
@@ -153,6 +205,7 @@ export class ReportsService {
         activeFieldOfficers,
         grievancesPending,
         dataSyncExceptions: syncConflictsOpen + recExceptionsOpen,
+        collectionsBreakdown,
       },
       monthlyTrends,
       districtPerformance,

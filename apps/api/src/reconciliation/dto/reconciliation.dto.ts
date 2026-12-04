@@ -11,5 +11,18 @@ export const resolveExceptionSchema = z.object({
   evidenceRef: z.string().trim().min(3).max(120).optional(),
 });
 
+export const applyHistoricalMigrationSchema = z.object({
+  approved: z.literal(true, {
+    errorMap: () => ({ message: 'approved must explicitly be true to execute historical migration' }),
+  }),
+  approvalReference: z
+    .string()
+    .trim()
+    .min(10, 'approvalReference must include a formal governance/change ticket reference (min 10 chars)')
+    .max(200),
+  expectedManifestHash: z.string().trim().regex(/^[0-9a-fA-F]{64}$/, 'expectedManifestHash must be a 64-char SHA-256 hash'),
+});
+
 export type RunReconciliationDto = z.infer<typeof runReconciliationSchema>;
 export type ResolveExceptionDto = z.infer<typeof resolveExceptionSchema>;
+export type ApplyHistoricalMigrationDto = z.infer<typeof applyHistoricalMigrationSchema>;
