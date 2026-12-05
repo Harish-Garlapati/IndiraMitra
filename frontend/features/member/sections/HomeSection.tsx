@@ -194,6 +194,81 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
         </div>
       </section>
 
+      {/* This Month's Payment Status (Chat 3 Screen 1 alignment, strictly API-derived) */}
+      <Card className="rounded-2xl shadow-xs">
+        <CardContent className="p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-[13.5px] font-semibold text-ink-primary">
+              {t('member.thisMonthStatus', "This Month's Payment Status")}
+            </h2>
+            <span className="font-mono text-[11px] text-ink-muted">
+              {formatDateShort(new Date().toISOString())}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <Link
+              href="/member/savings"
+              className="flex min-h-[56px] items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle/80 px-3.5 py-2.5 transition-colors hover:bg-surface-subtle"
+            >
+              <div>
+                <p className="text-[11.5px] font-medium text-ink-muted">
+                  {t('member.monthlyContribution', 'Monthly Savings')}
+                </p>
+                <p className="mt-0.5 font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+                  {formatCurrencyINR(
+                    savingsStats.currentMonthPaise > 0n
+                      ? paiseToRupeesString(savingsStats.currentMonthPaise)
+                      : shg?.monthlySavingsTarget || '0.00',
+                  )}
+                </p>
+              </div>
+              <StatusBadge
+                status={savingsStats.currentMonthPaise > 0n ? 'PAID' : 'PENDING'}
+                label={
+                  savingsStats.currentMonthPaise > 0n
+                    ? lang === 'te'
+                      ? 'చెల్లించారు'
+                      : 'Paid'
+                    : lang === 'te'
+                      ? 'పెండింగ్'
+                      : 'Pending'
+                }
+              />
+            </Link>
+
+            <Link
+              href="/member/loans"
+              className="flex min-h-[56px] items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle/80 px-3.5 py-2.5 transition-colors hover:bg-surface-subtle"
+            >
+              <div>
+                <p className="text-[11.5px] font-medium text-ink-muted">
+                  {t('member.nextEmi', 'Loan EMI')}
+                </p>
+                <p className="mt-0.5 font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+                  {summary.nextEmi ? formatCurrencyINR(summary.nextEmi.totalDue) : formatCurrencyINR('0.00')}
+                </p>
+              </div>
+              <StatusBadge
+                status={summary.nextEmi ? summary.nextEmi.status : 'PAID'}
+                label={
+                  summary.nextEmi
+                    ? summary.nextEmi.status === 'OVERDUE'
+                      ? lang === 'te'
+                        ? 'గడువు దాటింది'
+                        : 'Overdue'
+                      : lang === 'te'
+                        ? 'పెండింగ్'
+                        : 'Pending'
+                    : lang === 'te'
+                      ? 'బాకీ లేదు'
+                      : 'No Due'
+                }
+              />
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* B & C. Core Financial Cards */}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* B. Savings Overview Card */}

@@ -91,6 +91,17 @@ const TRANSLATIONS: Record<string, { en: string; te: string }> = {
     te: 'రుణాలు, చెల్లింపులు, సమావేశాలు, ప్రభుత్వ పథకాలు, వ్యాపారం, శిక్షణ మరియు ఫిర్యాదుల సేవలు.',
   },
   'member.installApp': { en: 'Install Member App', te: 'యాప్‌ను ఇన్‌స్టాల్ చేయండి' },
+  'member.thisMonthStatus': { en: "This Month's Payment Status", te: 'ఈ నెల చెల్లింపులు' },
+  'member.slogan': {
+    en: 'Group Strength • Member Financial Security',
+    te: 'సంఘం బలం – సభ్యురాలి ఆర్థిక భద్రత',
+  },
+  'member.welcomeAppDesc': {
+    en: 'Your digital savings passbook, EMI schedule, payment receipts, meetings, and welfare services in one mobile app.',
+    te: 'మీ డిజిటల్ పొదుపు పాస్‌బుక్, రుణ ఈఎంఐ వివరాలు, చెల్లింపు రసీదులు, సమావేశాలు మరియు ప్రభుత్వ పథకాలు ఒకే మొబైల్ యాప్‌లో.',
+  },
+  'field.portalLabel': { en: 'Field Officer App', te: 'ఫీల్డ్ ఆఫీసర్ యాప్' },
+  'common.signIn': { en: 'Sign In', te: 'సైన్ ఇన్' },
   'common.logout': { en: 'Sign out', te: 'లాగ్ అవుట్' },
   'common.loading': { en: 'Loading data...', te: 'డేటా లోడ్ అవుతోంది...' },
   'common.save': { en: 'Save', te: 'సేవ్ చేయండి' },

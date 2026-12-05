@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 45_000,
   retries: 0,
   use: {
-    baseURL: 'http://localhost:3001',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3001',
     channel: 'chrome',
     headless: true,
     screenshot: 'only-on-failure',

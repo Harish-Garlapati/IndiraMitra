@@ -35,7 +35,7 @@ export function FieldWorkspace() {
   const openConflicts = dashQuery.data?.openConflicts || [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div id="overview" className="mx-auto max-w-5xl space-y-5">
       <PageHeader
         title={`Field Officer Workspace${officer ? ` — ${officer.user?.fullName}` : ''}`}
         description={`Employee Code: ${officer?.employeeCode || 'DEMO-FO'} • ${officer?.district?.name || ''} / ${officer?.mandal?.name || ''}`}
@@ -43,6 +43,7 @@ export function FieldWorkspace() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
+              className="min-h-[44px] rounded-xl"
               variant={simulateOffline ? 'destructive' : 'outline'}
               onClick={() => setSimulateOffline((v) => !v)}
             >
@@ -51,6 +52,7 @@ export function FieldWorkspace() {
             </Button>
             <Button
               size="sm"
+              className="min-h-[44px] rounded-xl"
               disabled={pendingEntries.length === 0 || simulateOffline}
               loading={syncMutation.isPending}
               onClick={() => syncMutation.mutate(pendingEntries)}

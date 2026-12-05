@@ -10,7 +10,7 @@ export function SyncConflictQueue({ conflicts }: { conflicts: SyncConflictItem[]
   const resolveConflictMut = useResolveSyncConflict();
 
   return (
-    <Card id="tasks">
+    <Card id="conflicts" className="rounded-2xl shadow-card">
       <CardHeader>
         <CardTitle>Offline Synchronization Conflict Queue</CardTitle>
         <CardDescription>
