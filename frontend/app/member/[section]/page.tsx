@@ -14,6 +14,9 @@ const VALID_SECTIONS: MemberSection[] = [
   'grievances',
   'notifications',
   'profile',
+  'privacy',
+  'settings',
+  'help',
 ];
 
 export default async function MemberSectionPage({

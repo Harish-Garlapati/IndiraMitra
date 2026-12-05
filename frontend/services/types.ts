@@ -308,6 +308,36 @@ export interface MeetingItem {
   _count?: { attendance: number; resolutions: number; actionItems: number };
 }
 
+export interface MeetingDetailItem extends MeetingItem {
+  attendance?: {
+    id: number;
+    memberId: number;
+    status: string;
+    markedAt?: string;
+    member?: { id: number; fullName: string; systemMemberCode: string } | null;
+  }[];
+  minutes?: {
+    id: number;
+    summary: string;
+    createdAt?: string;
+  }[];
+  resolutions?: {
+    id: number;
+    resolutionNumber: string;
+    subject: string;
+    decisionText: string;
+    status: string;
+    votes?: { id: number; memberId: number; vote: string }[];
+  }[];
+  actionItems?: {
+    id: number;
+    title: string;
+    assignedTo?: string | null;
+    dueDate?: string | null;
+    status: string;
+  }[];
+}
+
 export interface SchemeItem {
   id: number;
   code: string;

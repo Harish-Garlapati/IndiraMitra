@@ -5,6 +5,7 @@ const VIEWPORTS = [
   { name: 'ios-compact', width: 375, height: 812, isMobile: true },
   { name: 'android-std', width: 390, height: 844, isMobile: true },
   { name: 'android-large', width: 412, height: 915, isMobile: true },
+  { name: 'android-xl', width: 430, height: 932, isMobile: true },
   { name: 'tablet', width: 768, height: 1024, isMobile: true },
   { name: 'desktop', width: 1440, height: 900, isMobile: false },
 ];
@@ -45,7 +46,7 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
-    // Check zero horizontal overflow across all 6 required viewports
+    // Check zero horizontal overflow across all 7 required viewports
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await assertNoHorizontalOverflow(page);

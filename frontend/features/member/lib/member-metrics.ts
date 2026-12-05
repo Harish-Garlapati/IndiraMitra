@@ -126,3 +126,50 @@ export function computeLoanMetrics(loans: LoanAccountItem[]): LoanPortfolioMetri
     repaymentProgressPct,
   };
 }
+
+export interface MonthlySavingsPoint {
+  monthKey: string;
+  label: string;
+  verifiedRupees: number;
+  pendingRupees: number;
+}
+
+const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function computeMonthlySavingsSeries(
+  transactions: SavingsTransactionItem[],
+  maxMonths = 6,
+): MonthlySavingsPoint[] {
+  const buckets = new Map<string, { verifiedPaise: bigint; pendingPaise: bigint }>();
+
+  for (const tx of transactions) {
+    if (tx.isReversed || tx.transactionType !== 'DEPOSIT') continue;
+    const amt = decimalToPaise(tx.amount);
+    if (amt <= 0n) continue;
+    const ym = tx.transactionDate.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(ym)) continue;
+
+    const bucket = buckets.get(ym) ?? { verifiedPaise: 0n, pendingPaise: 0n };
+    if (tx.verificationStatus === 'VERIFIED') {
+      bucket.verifiedPaise += amt;
+    } else if (tx.verificationStatus === 'PENDING') {
+      bucket.pendingPaise += amt;
+    }
+    buckets.set(ym, bucket);
+  }
+
+  return Array.from(buckets.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-maxMonths)
+    .map(([monthKey, val]) => {
+      const [yearStr, monthStr] = monthKey.split('-');
+      const monthIdx = Math.max(0, Math.min(11, Number(monthStr) - 1));
+      const shortYear = yearStr.slice(-2);
+      return {
+        monthKey,
+        label: `${MONTH_SHORT_NAMES[monthIdx]} '${shortYear}`,
+        verifiedRupees: Number(val.verifiedPaise) / 100,
+        pendingRupees: Number(val.pendingPaise) / 100,
+      };
+    });
+}

@@ -11,7 +11,10 @@ const MEMBER_SECTION_ASSERTIONS: { path: string; heading: RegExp }[] = [
   { path: '/member/training', heading: /Training/i },
   { path: '/member/grievances', heading: /Grievance/i },
   { path: '/member/notifications', heading: /Notification/i },
-  { path: '/member/profile', heading: /Profile|Consent/i },
+  { path: '/member/profile', heading: /Consent|Masked|Profile/i },
+  { path: '/member/privacy', heading: /DPDP|Privacy/i },
+  { path: '/member/settings', heading: /Settings/i },
+  { path: '/member/help', heading: /Help|Guide/i },
 ];
 
 async function loginAs(page: import('@playwright/test').Page, username: string) {

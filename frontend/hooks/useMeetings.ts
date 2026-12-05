@@ -14,6 +14,15 @@ export function useMeetings(shgId?: number, enabled = true) {
   });
 }
 
+export function useMeetingDetail(id: number | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.meetings.detail(id ?? 0),
+    queryFn: () => meetingsService.getById(id as number),
+    staleTime: 20_000,
+    enabled: Boolean(id) && enabled,
+  });
+}
+
 export function useCreateMeeting() {
   const qc = useQueryClient();
   const { pushToast } = useToast();

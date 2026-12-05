@@ -1,6 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#064e3b"/>
-  <rect x="12" y="12" width="104" height="104" rx="20" stroke="#34d399" stroke-width="3" fill="#047857"/>
-  <path d="M64 30C45.2 30 30 45.2 30 64C30 82.8 45.2 98 64 98C82.8 98 98 82.8 98 64" stroke="#ecfdf5" stroke-width="7" stroke-linecap="round"/>
-  <path d="M52 64L61 73L82 48" stroke="#6ee7b7" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="128" height="128" rx="28" fill="#E8F5EE"/>
+  <rect x="6" y="6" width="116" height="116" rx="24" stroke="#10A981" stroke-opacity="0.25" stroke-width="2" fill="#FFFFFF"/>
+  <!-- Rising Saffron Lotus / Sun Crown -->
+  <path d="M64 26C57 35 55 46 64 56C73 46 71 35 64 26Z" fill="#F59E0B"/>
+  <path d="M47 35C44 43 47 52 57 57C56 47 52 40 47 35Z" fill="#FBBF24"/>
+  <path d="M81 35C84 43 81 52 71 57C72 47 76 40 81 35Z" fill="#FBBF24"/>
+  <!-- Inner Community Leaves (Emerald) -->
+  <path d="M27 56C44 58 56 70 61 88C43 85 31 73 27 56Z" fill="#10A981"/>
+  <path d="M101 56C84 58 72 70 67 88C85 85 97 73 101 56Z" fill="#10A981"/>
+  <!-- Outer Embracing Hands / Leaves (Forest Green) -->
+  <path d="M22 72C40 76 54 88 64 102C43 101 26 89 22 72Z" fill="#086B50"/>
+  <path d="M106 72C88 76 74 88 64 102C85 101 102 89 106 72Z" fill="#086B50"/>
+  <!-- Trust Horizon Accent -->
+  <circle cx="64" cy="96" r="4" fill="#F59E0B"/>
 </svg>

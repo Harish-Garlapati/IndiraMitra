@@ -43,6 +43,7 @@ export const queryKeys = {
   meetings: {
     all: ['meetings'] as const,
     list: (shgId?: number) => [...queryKeys.meetings.all, 'list', shgId ?? 'all'] as const,
+    detail: (id: number) => [...queryKeys.meetings.all, 'detail', id] as const,
   },
   schemes: {
     all: ['schemes'] as const,

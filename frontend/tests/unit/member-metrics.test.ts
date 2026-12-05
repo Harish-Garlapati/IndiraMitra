@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeLoanMetrics,
+  computeMonthlySavingsSeries,
   computeSavingsBreakdown,
   decimalToPaise,
   paiseToRupeesString,
@@ -99,5 +100,52 @@ describe('Member PWA metrics helpers', () => {
     expect(paiseToRupeesString(metrics.outstandingPrincipalPaise)).toBe('35000.00');
     // (60000 - 35000) / 60000 = 41.67% -> rounded integer 42%
     expect(metrics.repaymentProgressPct).toBe(42);
+  });
+
+  it('aggregates monthly verified vs pending deposits into chronological trend points', () => {
+    const txs = [
+      {
+        id: 1,
+        transactionNumber: 'S1',
+        transactionType: 'DEPOSIT',
+        amount: '500.00',
+        balanceAfter: '500.00',
+        paymentMethod: 'CASH',
+        transactionReference: 'R1',
+        transactionDate: '2026-10-10T00:00:00Z',
+        verificationStatus: 'VERIFIED',
+        isReversed: false,
+      },
+      {
+        id: 2,
+        transactionNumber: 'S2',
+        transactionType: 'DEPOSIT',
+        amount: '500.00',
+        balanceAfter: '1000.00',
+        paymentMethod: 'UPI',
+        transactionReference: 'R2',
+        transactionDate: '2026-11-12T00:00:00Z',
+        verificationStatus: 'PENDING',
+        isReversed: false,
+      },
+      {
+        id: 3,
+        transactionNumber: 'S3',
+        transactionType: 'REVERSAL',
+        amount: '-500.00',
+        balanceAfter: '500.00',
+        paymentMethod: 'CASH',
+        transactionReference: 'R3',
+        transactionDate: '2026-11-15T00:00:00Z',
+        verificationStatus: 'VERIFIED',
+        isReversed: false,
+      },
+    ] as SavingsTransactionItem[];
+
+    const series = computeMonthlySavingsSeries(txs, 6);
+    expect(series).toEqual([
+      { monthKey: '2026-10', label: "Oct '26", verifiedRupees: 500, pendingRupees: 0 },
+      { monthKey: '2026-11', label: "Nov '26", verifiedRupees: 0, pendingRupees: 500 },
+    ]);
   });
 });

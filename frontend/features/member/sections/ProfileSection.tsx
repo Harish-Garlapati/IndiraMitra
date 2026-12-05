@@ -1,30 +1,33 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
+  ChevronRight,
   Download,
   Globe,
+  HelpCircle,
   Landmark,
   Lock,
   LogOut,
   Phone,
+  Settings,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth, useI18n, useMemberDetail, useOnlineStatus } from '@/hooks';
 import { authService } from '@/services/auth.service';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { StatusBadge } from '@/components/ui/badge';
-import { LoadingState } from '@/components/ui/states';
-import type { MemberDashboardPayload } from '@/services';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { StatusBadge } from '@/components/ui/badge';
+import type { MemberDashboardPayload } from '@/services';
 import { usePwaInstall } from '../components/usePwaInstall';
 
 export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const { lang, setLang, t } = useI18n();
   const online = useOnlineStatus();
   const { canInstall, isStandalone, promptInstall } = usePwaInstall();
@@ -47,197 +50,211 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
     }
   };
 
+  const bankAccounts = memberProfileQuery.data?.bankAccounts || [];
+  const primaryBank = bankAccounts[0] || null;
+  const consents = memberProfileQuery.data?.consents || [];
+
+  const subLinks = [
+    {
+      href: '/member/privacy',
+      label: t('member.privacy', 'Privacy & DPDP'),
+      desc:
+        lang === 'te'
+          ? `${consents.length} సమ్మతి రికార్డులు`
+          : `${consents.length} active DPDP consent record(s)`,
+      icon: Lock,
+    },
+    {
+      href: '/member/settings',
+      label: t('member.settings', 'App Settings'),
+      desc:
+        lang === 'te'
+          ? 'భాష, ఆఫ్‌లైన్ మోడ్ & PWA స్థితి'
+          : 'Language, offline safety & PWA install status',
+      icon: Settings,
+    },
+    {
+      href: '/member/help',
+      label: t('member.help', 'Help & Support'),
+      desc:
+        lang === 'te'
+          ? 'తరచుగా అడిగే ప్రశ్నలు & సహాయం'
+          : 'Member FAQs & grievance escalation',
+      icon: HelpCircle,
+    },
+  ];
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[20px] font-bold tracking-tight text-ink-primary sm:text-[24px]">
-          {t('member.profileTitle', 'Member Profile & Privacy Controls')}
-        </h1>
-        <p className="mt-0.5 text-[12.5px] text-ink-muted">
-          {lang === 'te'
-            ? 'గోప్యతా నియంత్రణలతో రక్షించబడిన సభ్యురాలి వివరాలు.'
-            : 'Masked identity, bank linkage, DPDP privacy consents, and language preferences.'}
-        </p>
-      </div>
-
-      {/* Profile Hero Header */}
-      <Card className="overflow-hidden rounded-2xl border-emerald-800/15 bg-gradient-to-br from-brand-800 to-brand-700 text-white shadow-card">
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-[22px] font-bold text-white ring-2 ring-white/25">
-              {initials || 'M'}
-            </div>
-            <div className="min-w-0">
-              <h2 className="truncate text-[19px] font-bold tracking-tight sm:text-[21px]">
-                {displayName}
-              </h2>
-              <p className="mt-0.5 font-mono text-[12.5px] text-emerald-100/90">
-                {member.systemMemberCode}
-                {user?.username ? ` • @${user.username}` : ''}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <StatusBadge status={member.membershipStatus} />
-                <StatusBadge status={member.verificationStatus} />
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {memberProfileQuery.isLoading && <LoadingState />}
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* SHG Membership & Masked Phone */}
-        <Card className="rounded-2xl shadow-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-[15px]">
-              <Building2 className="h-4 w-4 text-brand-700" aria-hidden="true" />
-              {t('member.shgSummary')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-[13px]">
-            <div className="rounded-xl border border-line bg-surface-subtle p-3.5">
-              <p className="text-[11px] font-medium text-ink-muted">SHG Group</p>
-              <p className="mt-0.5 font-semibold text-ink-primary">{shgDisplayName}</p>
-              <p className="font-mono text-[11.5px] text-ink-muted">{shg?.groupCode || '—'}</p>
-            </div>
-            <div className="flex items-center justify-between rounded-xl border border-line bg-surface-subtle p-3.5">
-              <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                <span className="text-ink-muted">{t('member.maskedPhone')}</span>
-              </div>
-              <span className="font-mono font-semibold text-ink-primary">{member.phoneMasked}</span>
-            </div>
-            <p className="flex items-start gap-2 text-[11.5px] text-ink-muted">
-              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-700" aria-hidden="true" />
-              <span>
-                {lang === 'te'
-                  ? 'ఆధార్ లేదా పూర్తి ఫోన్/బ్యాంక్ నంబర్లు ఎప్పుడూ ప్రదర్శించబడవు.'
-                  : 'Privacy masking enforced: raw phone numbers, full bank accounts, and Aadhaar identifiers are never exposed.'}
-              </span>
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Masked Bank Details & DPDP Consent */}
-        <Card className="rounded-2xl shadow-card">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-[15px]">
-              <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
-              {t('member.maskedBank')}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-[13px]">
-            {(memberProfileQuery.data?.bankAccounts || []).length === 0 ? (
-              <p className="rounded-xl border border-line bg-surface-subtle p-3 text-ink-muted">
-                No masked bank linkage details returned.
-              </p>
-            ) : (
-              (memberProfileQuery.data?.bankAccounts || []).map((b) => (
-                <div
-                  key={b.publicId || b.accountMasked}
-                  className="rounded-xl border border-line bg-surface-subtle p-3.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink-primary">{b.bankName}</span>
-                    {b.linkageStatus && <StatusBadge status={b.linkageStatus} />}
-                  </div>
-                  <p className="mt-1 font-mono text-[12px] text-ink-secondary">
-                    IFSC: {b.ifscCode} • A/C: <strong>{b.accountMasked}</strong>
-                  </p>
-                </div>
-              ))
-            )}
-
-            <div className="space-y-2 border-t border-line pt-2">
-              <p className="text-[12px] font-semibold text-ink-secondary">
-                {t('member.dpdpConsent')}
-              </p>
-              {(memberProfileQuery.data?.consents || []).map((c) => (
-                <div
-                  key={c.publicId}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 text-[12px]"
-                >
-                  <span className="flex items-center gap-1.5 font-medium text-emerald-900">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-                    {c.consentType}
-                  </span>
-                  <span className="font-mono text-[11px] text-emerald-800">{c.policyVersion}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Preferences, PWA Install & Logout */}
-      <Card className="rounded-2xl shadow-card">
-        <CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
-                <Globe className="h-5 w-5" aria-hidden="true" />
+      {/* Centered Identity Header Card matching Boards 1 & 2 */}
+      <Card className="overflow-hidden rounded-2xl shadow-card">
+        <CardContent className="p-5">
+          <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+            <div className="flex flex-col items-center gap-3 sm:flex-row">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-700 text-[20px] font-bold text-white shadow-xs ring-4 ring-brand-50">
+                {initials || 'M'}
               </div>
               <div>
-                <p className="text-[14px] font-semibold text-ink-primary">
-                  {t('member.languagePref')}
+                <h1 className="text-[20px] font-bold tracking-tight text-ink-primary">
+                  {displayName}
+                </h1>
+                <p className="font-mono text-[12px] text-ink-muted">
+                  {member.systemMemberCode} • {t('member.portalLabel')}
                 </p>
-                <p className="text-[12px] text-ink-muted">English / తెలుగు</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-surface-subtle p-1">
-              <button
-                type="button"
-                onClick={() => switchLang('en')}
-                className={cn(
-                  'min-h-[42px] rounded-lg px-4 text-[13px] font-semibold transition-colors',
-                  lang === 'en' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
-                )}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                onClick={() => switchLang('te')}
-                className={cn(
-                  'min-h-[42px] rounded-lg px-4 text-[13px] font-semibold transition-colors',
-                  lang === 'te' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
-                )}
-              >
-                తెలుగు
-              </button>
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5 sm:mt-0">
+              <StatusBadge status={member.verificationStatus} />
+              <StatusBadge status={member.membershipStatus} />
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 border-t border-line pt-4">
-            {canInstall && !isStandalone && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-[48px] flex-1 rounded-xl"
-                onClick={() => void promptInstall()}
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                {t('member.installApp')}
-              </Button>
-            )}
+          {/* Structured Key-Value Identity, Masked Phone, Masked Bank, Consent Summary */}
+          <div className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-subtle/50 text-[13px]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="flex items-center gap-2 text-ink-muted">
+                <Building2 className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                {t('member.myShg', 'SHG Group')}
+              </span>
+              <span className="truncate text-right font-semibold text-ink-primary">
+                {shgDisplayName}
+              </span>
+            </div>
 
-            <Button
-              type="button"
-              variant="destructive"
-              className="min-h-[48px] flex-1 rounded-xl"
-              onClick={async () => {
-                await logout();
-                router.push('/login');
-              }}
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              {t('common.logout', 'Sign out')}
-            </Button>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="flex items-center gap-2 text-ink-muted">
+                <Phone className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                {t('member.maskedPhone')}
+              </span>
+              <span className="font-mono font-semibold text-ink-primary">
+                {member.phoneMasked}
+              </span>
+            </div>
+
+            <div className="flex items-start justify-between gap-3 px-4 py-3">
+              <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-ink-muted">
+                <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                {t('member.maskedBank')}
+              </span>
+              {primaryBank ? (
+                <div className="min-w-0 text-right">
+                  <p className="truncate font-semibold text-ink-primary">{primaryBank.bankName}</p>
+                  <p className="font-mono text-[12px] font-semibold text-brand-800">
+                    {primaryBank.accountMasked}
+                  </p>
+                </div>
+              ) : (
+                <span className="font-mono font-semibold text-ink-primary">—</span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="flex items-center gap-2 text-ink-muted">
+                <ShieldCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
+                {t('member.dpdpConsent')}
+              </span>
+              <StatusBadge
+                status={consents.length > 0 ? 'VERIFIED' : 'PENDING'}
+                label={consents.length > 0 ? 'Consented' : 'Review'}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
+
+      {/* Bilingual Toggle Card */}
+      <Card className="rounded-2xl shadow-card">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+              <Globe className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-[14px] font-semibold text-ink-primary">
+                {t('member.languagePref')}
+              </p>
+              <p className="text-[12px] text-ink-muted">English / తెలుగు</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 p-1">
+            <button
+              type="button"
+              onClick={() => switchLang('en')}
+              className={cn(
+                'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                lang === 'en' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+              )}
+            >
+              English
+            </button>
+            <button
+              type="button"
+              onClick={() => switchLang('te')}
+              className={cn(
+                'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                lang === 'te' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+              )}
+            >
+              తెలుగు
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Support, Privacy & Settings Sub-Views (X, Y, Z) */}
+      <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+        {subLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="flex min-h-[60px] items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-surface-subtle"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold text-ink-primary">{item.label}</p>
+                  <p className="truncate text-[12px] text-ink-muted">{item.desc}</p>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* PWA Install & Logout */}
+      <div className="flex flex-col gap-2.5 sm:flex-row">
+        {canInstall && !isStandalone && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-[48px] flex-1 rounded-2xl border-brand-200 bg-brand-50/50 text-brand-800 hover:bg-brand-100"
+            onClick={() => void promptInstall()}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {t('member.installApp')}
+          </Button>
+        )}
+
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-[48px] flex-1 rounded-2xl border-rose-200 bg-rose-50/80 text-[14px] font-semibold text-rose-700 hover:bg-rose-100"
+          onClick={async () => {
+            await logout();
+            router.push('/login');
+          }}
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          {t('common.logout', 'Sign out')}
+        </Button>
+      </div>
     </div>
   );
 }

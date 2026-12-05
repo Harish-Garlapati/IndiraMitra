@@ -1,10 +1,10 @@
 import { apiFetch, buildQuery } from '@/lib/api';
-import type { CreateMeetingDto, MeetingItem } from './types';
+import type { CreateMeetingDto, MeetingDetailItem, MeetingItem } from './types';
 
 export const meetingsService = {
   list: (shgId?: number) => apiFetch<MeetingItem[]>(`/meetings${buildQuery({ shgId })}`),
 
-  getById: (id: number) => apiFetch<MeetingItem>(`/meetings/${id}`),
+  getById: (id: number) => apiFetch<MeetingDetailItem>(`/meetings/${id}`),
 
   create: (payload: CreateMeetingDto) =>
     apiFetch<MeetingItem>('/meetings', {

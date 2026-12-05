@@ -19,7 +19,23 @@ export type MemberSection =
   | 'training'
   | 'grievances'
   | 'notifications'
-  | 'profile';
+  | 'profile'
+  | 'privacy'
+  | 'settings'
+  | 'help';
+
+const PrivacySection = dynamic(
+  () => import('./sections/MemberSupportViews').then((m) => m.PrivacySection),
+  { ssr: false },
+);
+const SettingsSection = dynamic(
+  () => import('./sections/MemberSupportViews').then((m) => m.SettingsSection),
+  { ssr: false },
+);
+const HelpSection = dynamic(
+  () => import('./sections/MemberSupportViews').then((m) => m.HelpSection),
+  { ssr: false },
+);
 
 const loading = () => <LoadingState />;
 
@@ -104,6 +120,12 @@ function renderMemberSection(section: MemberSection, data: MemberDashboardPayloa
       return <NotificationsSection data={data} />;
     case 'profile':
       return <ProfileSection data={data} />;
+    case 'privacy':
+      return <PrivacySection data={data} />;
+    case 'settings':
+      return <SettingsSection />;
+    case 'help':
+      return <HelpSection />;
   }
 }
 

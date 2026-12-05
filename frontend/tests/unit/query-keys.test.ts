@@ -30,6 +30,7 @@ describe('React Query Key Hierarchy', () => {
       'dist_warangal',
     ]);
     expect(queryKeys.fieldOperations.dashboard()).toEqual(['field-operations', 'dashboard']);
+    expect(queryKeys.meetings.detail(5)).toEqual(['meetings', 'detail', 5]);
     expect(queryKeys.audit.list()).toEqual(['audit-logs', 100]);
   });
 });

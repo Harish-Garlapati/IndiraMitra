@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#065f46" />
+    <meta name="theme-color" content="#086B50" />
     <title>SakhiSetu — Offline</title>
     <style>
       :root {
@@ -16,7 +16,7 @@
         align-items: center;
         justify-content: center;
         padding: 24px;
-        background: #f7f8f7;
+        background: #f5f8f6;
         color: #101828;
         font-family: system-ui, -apple-system, 'Noto Sans Telugu', sans-serif;
       }
@@ -25,20 +25,25 @@
         max-width: 400px;
         background: #ffffff;
         border: 1px solid #e4e7ec;
-        border-radius: 16px;
+        border-radius: 20px;
         padding: 28px 24px;
         text-align: center;
-        box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+        box-shadow: 0 12px 28px -6px rgba(8, 107, 80, 0.14);
+      }
+      .logo {
+        margin: 0 auto 14px;
+        width: 56px;
+        height: 56px;
       }
       .badge {
         display: inline-block;
         padding: 6px 12px;
         border-radius: 999px;
-        background: #ecfdf5;
-        color: #065f46;
+        background: #e8f5ee;
+        color: #086b50;
         font-size: 12px;
-        font-weight: 600;
-        margin-bottom: 14px;
+        font-weight: 700;
+        margin-bottom: 12px;
       }
       h1 {
         margin: 0 0 8px;
@@ -53,18 +58,19 @@
       }
       .te {
         font-size: 13px;
-        color: #065f46;
-        background: #f4f6f5;
-        border-radius: 10px;
-        padding: 10px 12px;
+        color: #086b50;
+        background: #e8f5ee;
+        border-radius: 12px;
+        padding: 12px 14px;
         margin: 14px 0 20px;
+        line-height: 1.6;
       }
       button {
         width: 100%;
         min-height: 48px;
         border: none;
-        border-radius: 10px;
-        background: #065f46;
+        border-radius: 14px;
+        background: #086b50;
         color: #ffffff;
         font-size: 15px;
         font-weight: 600;
@@ -77,6 +83,16 @@
   </head>
   <body>
     <main class="card">
+      <svg class="logo" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="128" height="128" rx="28" fill="#E8F5EE" />
+        <path d="M64 26C57 35 55 46 64 56C73 46 71 35 64 26Z" fill="#F59E0B" />
+        <path d="M47 35C44 43 47 52 57 57C56 47 52 40 47 35Z" fill="#FBBF24" />
+        <path d="M81 35C84 43 81 52 71 57C72 47 76 40 81 35Z" fill="#FBBF24" />
+        <path d="M27 56C44 58 56 70 61 88C43 85 31 73 27 56Z" fill="#10A981" />
+        <path d="M101 56C84 58 72 70 67 88C85 85 97 73 101 56Z" fill="#10A981" />
+        <path d="M22 72C40 76 54 88 64 102C43 101 26 89 22 72Z" fill="#086B50" />
+        <path d="M106 72C88 76 74 88 64 102C85 101 102 89 106 72Z" fill="#086B50" />
+      </svg>
       <div class="badge">SakhiSetu Member App</div>
       <h1>You are currently offline</h1>
       <p>

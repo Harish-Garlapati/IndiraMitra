@@ -10,6 +10,7 @@ import {
   Receipt,
   ShieldCheck,
 } from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   useAuth,
   useI18n,
@@ -19,7 +20,7 @@ import {
 } from '@/hooks';
 import { cn, formatCurrencyINR, formatDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
@@ -35,8 +36,14 @@ import {
 } from '@/components/ui/data-table';
 import type { MemberDashboardPayload, SavingsTransactionItem } from '@/services';
 import { RecordSavingsModal } from '../components/RecordSavingsModal';
-import { computeSavingsBreakdown, paiseToRupeesString } from '../lib/member-metrics';
+import {
+  computeMonthlySavingsSeries,
+  computeSavingsBreakdown,
+  paiseToRupeesString,
+} from '../lib/member-metrics';
+import { EmptyLedgerIllustration, GoldCoinsIllustration } from '../components/SakhiIllustrations';
 
+type SavingsTab = 'OVERVIEW' | 'TRANSACTIONS';
 type SavingsFilter = 'ALL' | 'DEPOSIT' | 'PENDING' | 'REVERSAL';
 
 export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
@@ -46,6 +53,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
   const { member, shg } = data;
   const passbookQuery = useMemberPassbook(member.id);
   const savingsMut = useRecordSavingsCollection();
+  const [tab, setTab] = useState<SavingsTab>('OVERVIEW');
   const [filter, setFilter] = useState<SavingsFilter>('ALL');
   const [selectedTx, setSelectedTx] = useState<SavingsTransactionItem | null>(null);
 
@@ -58,6 +66,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
       ),
     [passbookQuery.data?.account?.currentBalance, data.summary.totalSavings, transactions],
   );
+  const monthlySeries = useMemo(() => computeMonthlySavingsSeries(transactions, 6), [transactions]);
 
   const filteredTx = useMemo(() => {
     switch (filter) {
@@ -76,6 +85,8 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         return transactions;
     }
   }, [transactions, filter]);
+
+  const displayedTransactions = tab === 'OVERVIEW' ? filteredTx.slice(0, 5) : filteredTx;
 
   const exportCsv = () => {
     const csv =
@@ -138,43 +149,76 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         </div>
       </div>
 
+      {/* Overview | Transactions Segmented Pill Bar (Board 2 Screen 3) */}
+      <div
+        role="tablist"
+        aria-label="Savings view switch"
+        className="grid grid-cols-2 rounded-full border border-brand-200 bg-brand-50/70 p-1 sm:max-w-xs"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'OVERVIEW'}
+          onClick={() => setTab('OVERVIEW')}
+          className={cn(
+            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            tab === 'OVERVIEW' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+          )}
+        >
+          {lang === 'te' ? 'సమీక్ష' : 'Overview'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'TRANSACTIONS'}
+          onClick={() => setTab('TRANSACTIONS')}
+          className={cn(
+            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            tab === 'TRANSACTIONS' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+          )}
+        >
+          {lang === 'te' ? 'లావాదేవీలు' : `Transactions (${transactions.length})`}
+        </button>
+      </div>
+
       {/* Fintech Passbook Hero Card */}
-      <Card className="overflow-hidden rounded-2xl border-emerald-800/15 bg-gradient-to-br from-brand-800 to-brand-700 text-white shadow-card">
+      <Card className="overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-brand-800 via-brand-700 to-brand-500 text-white shadow-elevated">
         <CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[12px] font-medium text-emerald-100/90">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                <span>{lang === 'te' ? 'రక్షిత ఖాతా' : 'Read-Only Ledger'}</span>
+              </div>
+              <p className="mt-2.5 text-[12px] font-medium text-brand-100">
                 {t('member.verifiedBalance')}
               </p>
-              <p className="mt-1 font-mono text-[30px] font-bold tracking-tight tabular-nums sm:text-[34px]">
+              <p className="mt-0.5 font-mono text-[32px] font-bold leading-none tracking-tight tabular-nums sm:text-[36px]">
                 {formatCurrencyINR(paiseToRupeesString(breakdown.verifiedAvailablePaise))}
               </p>
-              <p className="mt-0.5 font-mono text-[11.5px] text-emerald-100/80">
+              <p className="mt-1 font-mono text-[11.5px] text-brand-100/85">
                 {passbookQuery.data?.account?.accountNumber || '—'}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-white ring-1 ring-white/25">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{lang === 'te' ? 'రక్షిత ఖాతా' : 'Read-Only Ledger'}</span>
-            </div>
+            <GoldCoinsIllustration className="h-16 w-16" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-xl bg-white/10 p-3.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 rounded-xl bg-white/12 p-3.5 sm:grid-cols-3">
             <div>
-              <p className="text-[11px] text-emerald-100/80">{t('member.monthlyContribution')}</p>
+              <p className="text-[11px] text-brand-100">{t('member.monthlyContribution')}</p>
               <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums">
                 {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-emerald-100/80">{t('member.monthlyTarget')}</p>
+              <p className="text-[11px] text-brand-100">{t('member.monthlyTarget')}</p>
               <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums">
                 {formatCurrencyINR(shg?.monthlySavingsTarget || '0.00')}
               </p>
             </div>
             <div className="col-span-2 sm:col-span-1">
-              <p className="text-[11px] text-emerald-100/80">{t('member.pendingBalance')}</p>
-              <p className="mt-0.5 font-mono text-[15px] font-bold text-amber-200 tabular-nums">
+              <p className="text-[11px] text-brand-100">{t('member.pendingBalance')}</p>
+              <p className="mt-0.5 font-mono text-[15px] font-bold text-saffron-200 tabular-nums">
                 {formatCurrencyINR(paiseToRupeesString(breakdown.pendingDepositsPaise))}
               </p>
             </div>
@@ -182,80 +226,189 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         </CardContent>
       </Card>
 
+      {/* Overview Split Tiles + Monthly Savings Trend Chart (strictly from real ledger entries) */}
+      {tab === 'OVERVIEW' && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="rounded-2xl shadow-xs">
+              <CardContent className="p-4">
+                <p className="text-[11.5px] font-medium text-ink-muted">
+                  {t('member.monthlyContribution')}
+                </p>
+                <p className="mt-1 font-mono text-[18px] font-bold text-ink-primary tabular-nums">
+                  {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
+                </p>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  {lang === 'te' ? 'లక్ష్యం:' : 'Target:'}{' '}
+                  {formatCurrencyINR(shg?.monthlySavingsTarget || '0.00')}
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="rounded-2xl shadow-xs">
+              <CardContent className="flex h-full flex-col justify-between p-4">
+                <p className="text-[11.5px] font-medium text-ink-muted">
+                  {lang === 'te' ? 'ఈ నెల స్థితి' : 'This Month Status'}
+                </p>
+                <div className="mt-1.5">
+                  <StatusBadge
+                    status={breakdown.currentMonthPaise > 0n ? 'PAID' : 'PENDING'}
+                    label={
+                      breakdown.currentMonthPaise > 0n
+                        ? lang === 'te'
+                          ? 'చెల్లించారు'
+                          : 'Paid'
+                        : lang === 'te'
+                          ? 'పెండింగ్'
+                          : 'Pending'
+                    }
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  {breakdown.currentMonthLabel || '—'}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {monthlySeries.length > 0 && (
+            <Card className="rounded-2xl shadow-card">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center justify-between text-[15px]">
+                  <span>{t('member.savingsTrend', 'Savings Trend')}</span>
+                  <span className="font-mono text-[11px] font-medium text-ink-muted">
+                    INR ({monthlySeries.length}m)
+                  </span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={monthlySeries}
+                      margin={{ top: 6, right: 6, left: -18, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11, fill: '#667085' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: '#667085' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => formatCurrencyINR(value)}
+                        contentStyle={{
+                          borderRadius: '12px',
+                          borderColor: '#E4E7EC',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Bar
+                        dataKey="verifiedRupees"
+                        name={t('member.verifiedBalance')}
+                        fill="#086B50"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={32}
+                      />
+                      <Bar
+                        dataKey="pendingRupees"
+                        name={t('member.pendingBalance')}
+                        fill="#F59E0B"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={32}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
+
       {/* Filter Pills */}
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Savings filters">
-        {(
-          [
-            { id: 'ALL', label: lang === 'te' ? 'అన్నీ' : 'All', count: transactions.length },
-            {
-              id: 'DEPOSIT',
-              label: lang === 'te' ? 'జమలు' : 'Deposits',
-              count: breakdown.depositsCount,
-            },
-            {
-              id: 'PENDING',
-              label: lang === 'te' ? 'పెండింగ్' : 'Pending',
-              count: breakdown.pendingCount,
-            },
-            {
-              id: 'REVERSAL',
-              label: lang === 'te' ? 'రద్దు / సర్దుబాటు' : 'Reversals',
-              count: breakdown.reversalsCount,
-            },
-          ] as const
-        ).map((pill) => (
-          <button
-            key={pill.id}
-            type="button"
-            onClick={() => setFilter(pill.id)}
-            className={cn(
-              'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
-              filter === pill.id
-                ? 'border-brand-700 bg-brand-700 text-white'
-                : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',
-            )}
-          >
-            <span>{pill.label}</span>
-            <span
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Savings filters">
+          {(
+            [
+              { id: 'ALL', label: lang === 'te' ? 'అన్నీ' : 'All', count: transactions.length },
+              {
+                id: 'DEPOSIT',
+                label: lang === 'te' ? 'జమలు' : 'Deposits',
+                count: breakdown.depositsCount,
+              },
+              {
+                id: 'PENDING',
+                label: lang === 'te' ? 'పెండింగ్' : 'Pending',
+                count: breakdown.pendingCount,
+              },
+              {
+                id: 'REVERSAL',
+                label: lang === 'te' ? 'రద్దు / సర్దుబాటు' : 'Reversals',
+                count: breakdown.reversalsCount,
+              },
+            ] as const
+          ).map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setFilter(pill.id)}
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-[10.5px]',
-                filter === pill.id ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink-muted',
+                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+                filter === pill.id
+                  ? 'border-brand-700 bg-brand-700 text-white'
+                  : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',
               )}
             >
-              {pill.count}
-            </span>
-          </button>
-        ))}
+              <span>{pill.label}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 text-[10.5px]',
+                  filter === pill.id ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink-muted',
+                )}
+              >
+                {pill.count}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Transaction History */}
-      {filteredTx.length === 0 ? (
-        <EmptyState
-          title={lang === 'te' ? 'లావాదేవీలు లేవు' : 'No matching transactions'}
-          description={
-            lang === 'te'
+      {/* Transaction History Feed / Table */}
+      {displayedTransactions.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">
+          <EmptyLedgerIllustration />
+          <p className="mt-3 text-[14px] font-semibold text-ink-primary">
+            {lang === 'te' ? 'లావాదేవీలు లేవు' : 'No matching transactions'}
+          </p>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            {lang === 'te'
               ? 'ఈ ఫిల్టర్‌లో ఎటువంటి పొదుపు లావాదేవీలు కనుగొనబడలేదు.'
-              : 'No savings ledger transactions found under the selected filter.'
-          }
-        />
+              : 'No savings ledger transactions found under the selected filter.'}
+          </p>
+        </div>
       ) : (
         <>
           {/* Mobile Transaction Feed (< md) */}
           <div className="space-y-2.5 md:hidden">
-            {filteredTx.map((tx) => {
+            {displayedTransactions.map((tx) => {
               const isNeg = tx.transactionType === 'REVERSAL' || Number(tx.amount) < 0;
               return (
                 <button
                   key={tx.id}
                   type="button"
                   onClick={() => setSelectedTx(tx)}
-                  className="flex min-h-[68px] w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-xs transition-all hover:border-brand-300 active:scale-[0.99]"
+                  className="flex min-h-[70px] w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-xs transition-all hover:border-brand-300 active:scale-[0.99]"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div
                       className={cn(
                         'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                        isNeg ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-brand-700',
+                        isNeg ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700',
                       )}
                     >
                       {isNeg ? (
@@ -282,8 +435,8 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                     <div className="text-right">
                       <p
                         className={cn(
-                          'font-mono text-[14px] font-bold tabular-nums',
-                          isNeg ? 'text-rose-700' : 'text-emerald-800',
+                          'font-mono text-[14.5px] font-bold tabular-nums',
+                          isNeg ? 'text-rose-700' : 'text-brand-800',
                         )}
                       >
                         {isNeg ? '' : '+'}
@@ -298,6 +451,17 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                 </button>
               );
             })}
+
+            {tab === 'OVERVIEW' && filteredTx.length > 5 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-[44px] w-full rounded-xl"
+                onClick={() => setTab('TRANSACTIONS')}
+              >
+                {t('common.viewAll')} ({filteredTx.length})
+              </Button>
+            )}
           </div>
 
           {/* Desktop Clean Passbook Table (>= md) */}
@@ -316,7 +480,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredTx.map((tx) => (
+                  {displayedTransactions.map((tx) => (
                     <TableRow
                       key={tx.id}
                       onClick={() => setSelectedTx(tx)}
@@ -372,14 +536,14 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         >
           {selectedTx && (
             <div className="space-y-4 text-[13px]">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center">
+              <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-center">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
                   {selectedTx.transactionType} • {selectedTx.paymentMethod}
                 </p>
                 <p
                   className={cn(
-                    'mt-1 font-mono text-[26px] font-bold tabular-nums',
-                    Number(selectedTx.amount) < 0 ? 'text-rose-700' : 'text-emerald-800',
+                    'mt-1 font-mono text-[28px] font-bold tabular-nums',
+                    Number(selectedTx.amount) < 0 ? 'text-rose-700' : 'text-brand-800',
                   )}
                 >
                   {formatCurrencyINR(selectedTx.amount)}

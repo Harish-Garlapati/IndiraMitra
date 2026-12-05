@@ -3,21 +3,21 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #f7f8f7;
+  --bg-canvas: #f5f8f6;
   --bg-surface: #ffffff;
-  --bg-subtle: #f4f6f5;
+  --bg-subtle: #f5f8f6;
   --text-primary: #101828;
   --text-secondary: #475467;
   --text-muted: #667085;
   --border-default: #e4e7ec;
   --border-strong: #d0d5dd;
-  --brand-primary: #065f46;
-  --brand-hover: #047857;
-  --brand-soft: #ecfdf5;
-  --teal-secondary: #0f766e;
-  --accent-amber: #b45309;
-  --radius-control: 8px;
-  --radius-card: 12px;
+  --brand-primary: #086b50;
+  --brand-hover: #0a7e5e;
+  --brand-soft: #e8f5ee;
+  --brand-emerald: #10a981;
+  --accent-amber: #f59e0b;
+  --radius-control: 10px;
+  --radius-card: 16px;
 }
 
 @layer base {
@@ -41,9 +41,24 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #047857;
+    outline: 2px solid #086b50;
     outline-offset: 2px;
   }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-slide {
+  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer components {
