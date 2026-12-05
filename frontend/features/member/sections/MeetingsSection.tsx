@@ -111,11 +111,11 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
         </p>
       </div>
 
-      {/* Upcoming | Past Segmented Pill Switch (Board 1 Screen 6) */}
+      {/* Upcoming | Past Segmented Pill Switch (>= 44px) */}
       <div
         role="tablist"
         aria-label="Meeting schedule tabs"
-        className="grid grid-cols-2 rounded-full border border-brand-200 bg-brand-50/70 p-1 sm:max-w-xs"
+        className="grid grid-cols-2 rounded-full border border-line bg-surface p-1 shadow-2xs sm:max-w-xs"
       >
         <button
           type="button"
@@ -126,11 +126,11 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
             setTab('UPCOMING');
           }}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'UPCOMING' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'రాబోయేవి' : `Upcoming (${upcoming.length})`}
+          {lang === 'te' ? `రాబోయేవి (${upcoming.length})` : `Upcoming (${upcoming.length})`}
         </button>
         <button
           type="button"
@@ -141,11 +141,11 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
             setTab('PAST');
           }}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'PAST' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'పూర్తయినవి' : `Past (${past.length})`}
+          {lang === 'te' ? `పూర్తయినవి (${past.length})` : `Past (${past.length})`}
         </button>
       </div>
 
@@ -200,9 +200,8 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    size="sm"
                     variant="outline"
-                    className="min-h-[42px] flex-1 rounded-xl border-brand-200 bg-brand-50/70 text-brand-800 hover:bg-brand-100"
+                    className="min-h-[44px] flex-1 rounded-xl border-brand-200 bg-brand-50/70 text-brand-700 hover:bg-brand-100"
                     onClick={() => downloadIcsEvent(spotlight)}
                   >
                     <CalendarPlus className="h-4 w-4" aria-hidden="true" />
@@ -210,8 +209,7 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
                   </Button>
                   <Button
                     type="button"
-                    size="sm"
-                    className="min-h-[42px] flex-1 rounded-xl"
+                    className="min-h-[44px] flex-1 rounded-xl"
                     onClick={() => setSelectedMeetingId(spotlight.id)}
                   >
                     {lang === 'te' ? 'వివరాలు & తీర్మానాలు' : 'Details & Resolutions'}

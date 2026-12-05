@@ -3,21 +3,31 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #f5f8f6;
+  --sakhi-forest: #075b46;
+  --sakhi-forest-deep: #054434;
+  --sakhi-emerald: #10a981;
+  --sakhi-saffron: #d99a38;
+  --sakhi-ivory: #f7f5ef;
+  --sakhi-sage: #dcece3;
+  --sakhi-ink: #263b33;
+  --sakhi-sand: #e8dcd0;
+  --sakhi-white: #ffffff;
+
+  --bg-canvas: #f7f5ef;
   --bg-surface: #ffffff;
-  --bg-subtle: #f5f8f6;
-  --text-primary: #101828;
-  --text-secondary: #475467;
-  --text-muted: #667085;
-  --border-default: #e4e7ec;
-  --border-strong: #d0d5dd;
-  --brand-primary: #086b50;
-  --brand-hover: #0a7e5e;
-  --brand-soft: #e8f5ee;
+  --bg-subtle: #faf8f3;
+  --text-primary: #263b33;
+  --text-secondary: #496057;
+  --text-muted: #6c7f78;
+  --border-default: #e8dcd0;
+  --border-strong: #d6c6b6;
+  --brand-primary: #075b46;
+  --brand-hover: #0a7358;
+  --brand-soft: #dcece3;
   --brand-emerald: #10a981;
-  --accent-amber: #f59e0b;
-  --radius-control: 10px;
-  --radius-card: 16px;
+  --accent-amber: #d99a38;
+  --radius-control: 12px;
+  --radius-card: 18px;
 }
 
 @layer base {
@@ -40,8 +50,15 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-manrope), var(--font-telugu), system-ui, sans-serif;
+  }
+
   *:focus-visible {
-    outline: 2px solid #086b50;
+    outline: 2px solid #075b46;
     outline-offset: 2px;
   }
 }
@@ -63,15 +80,19 @@
 
 @layer components {
   .page-title {
-    @apply text-[26px] font-semibold leading-tight tracking-tight text-ink-primary sm:text-[28px];
+    @apply font-display text-[22px] font-bold leading-tight tracking-tight text-ink-primary sm:text-[26px];
   }
 
   .section-title {
-    @apply text-[18px] font-semibold leading-snug tracking-tight text-ink-primary sm:text-[20px];
+    @apply font-display text-[17px] font-bold leading-snug tracking-tight text-ink-primary sm:text-[19px];
   }
 
   .card-title {
-    @apply text-[15px] font-semibold leading-snug tracking-tight text-ink-primary sm:text-[16px];
+    @apply font-display text-[15px] font-bold leading-snug tracking-tight text-ink-primary sm:text-[16px];
+  }
+
+  .money-figure {
+    @apply font-display font-extrabold tracking-tight tabular-nums;
   }
 
   .text-meta {

@@ -87,11 +87,11 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'DIRECTORY'}
           onClick={() => setTab('DIRECTORY')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'DIRECTORY' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'పథకాలు' : `Directory (${schemes.length})`}
+          {lang === 'te' ? `పథకాలు (${schemes.length})` : `Directory (${schemes.length})`}
         </button>
         <button
           type="button"
@@ -99,11 +99,13 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'APPLICATIONS'}
           onClick={() => setTab('APPLICATIONS')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'APPLICATIONS' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'నా దరఖాస్తులు' : `My Applied (${myApplications.length})`}
+          {lang === 'te'
+            ? `నా దరఖాస్తులు (${myApplications.length})`
+            : `My Applied (${myApplications.length})`}
         </button>
       </div>
 
@@ -172,9 +174,8 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Button
-                          size="sm"
                           variant="outline"
-                          className="min-h-[42px] flex-1 rounded-xl"
+                          className="min-h-[44px] flex-1 rounded-xl"
                           onClick={() => setSelectedScheme(s)}
                         >
                           <Info className="h-3.5 w-3.5" aria-hidden="true" />
@@ -182,8 +183,7 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                         </Button>
 
                         <Button
-                          size="sm"
-                          className="min-h-[42px] flex-1 rounded-xl"
+                          className="min-h-[44px] flex-1 rounded-xl"
                           loading={schemeApplyMut.isPending}
                           disabled={!online || !shg?.id || !member.id || alreadyApplied}
                           onClick={() =>

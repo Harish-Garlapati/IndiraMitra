@@ -132,17 +132,21 @@ export function SettingsSection() {
                 <Globe className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-[14px] font-semibold text-ink-primary">{t('member.languagePref')}</p>
-                <p className="text-[12px] text-ink-muted">English / తెలుగు</p>
+                <p className="font-display text-[14.5px] font-bold text-ink-primary">
+                  {t('member.languagePref')}
+                </p>
+                <p className="text-[12px] text-ink-muted">
+                  {lang === 'te' ? 'సక్రియ భాషను ఎంచుకోండి' : 'Choose active interface language'}
+                </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 p-1">
+            <div className="grid grid-cols-2 gap-1.5 rounded-full border border-line bg-surface-subtle p-1">
               <button
                 type="button"
                 onClick={() => switchLanguage('en')}
                 className={cn(
-                  'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                  'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
                   lang === 'en' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
                 )}
               >
@@ -152,7 +156,7 @@ export function SettingsSection() {
                 type="button"
                 onClick={() => switchLanguage('te')}
                 className={cn(
-                  'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                  'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
                   lang === 'te' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
                 )}
               >
@@ -203,7 +207,7 @@ export function SettingsSection() {
               </div>
             </div>
             {canInstall && !isStandalone && (
-              <Button size="sm" className="min-h-[42px] rounded-xl" onClick={() => void promptInstall()}>
+              <Button className="min-h-[44px] rounded-xl" onClick={() => void promptInstall()}>
                 <Download className="h-4 w-4" />
                 {t('member.installApp')}
               </Button>

@@ -30,7 +30,7 @@ export function RecordSavingsModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" className="min-h-[40px] rounded-xl">
+        <Button className="min-h-[44px] rounded-xl">
           <Plus className="h-4 w-4" /> {lang === 'te' ? 'పొదుపు జమ' : 'Add Savings'}
         </Button>
       </DialogTrigger>

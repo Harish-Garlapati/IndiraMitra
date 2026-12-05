@@ -91,11 +91,11 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
         <CardContent className="p-5">
           <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
             <div className="flex flex-col items-center gap-3 sm:flex-row">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-700 text-[20px] font-bold text-white shadow-xs ring-4 ring-brand-50">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-700 font-display text-[20px] font-extrabold text-white shadow-xs ring-4 ring-brand-50">
                 {initials || 'M'}
               </div>
               <div>
-                <h1 className="text-[20px] font-bold tracking-tight text-ink-primary">
+                <h1 className="font-display text-[21px] font-extrabold tracking-tight text-ink-primary">
                   {displayName}
                 </h1>
                 <p className="font-mono text-[12px] text-ink-muted">
@@ -139,7 +139,9 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
               </span>
               {primaryBank ? (
                 <div className="min-w-0 text-right">
-                  <p className="truncate font-semibold text-ink-primary">{primaryBank.bankName}</p>
+                  <p className="font-semibold leading-snug text-ink-primary">
+                    {primaryBank.bankName}
+                  </p>
                   <p className="font-mono text-[12px] font-semibold text-brand-800">
                     {primaryBank.accountMasked}
                   </p>
@@ -171,19 +173,21 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
               <Globe className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <p className="text-[14px] font-semibold text-ink-primary">
+              <p className="font-display text-[14.5px] font-bold text-ink-primary">
                 {t('member.languagePref')}
               </p>
-              <p className="text-[12px] text-ink-muted">English / తెలుగు</p>
+              <p className="text-[12px] text-ink-muted">
+                {lang === 'te' ? 'సక్రియ భాషను ఎంచుకోండి' : 'Choose active interface language'}
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 p-1">
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-line bg-surface-subtle p-1">
             <button
               type="button"
               onClick={() => switchLang('en')}
               className={cn(
-                'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
                 lang === 'en' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
               )}
             >
@@ -193,7 +197,7 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
               type="button"
               onClick={() => switchLang('te')}
               className={cn(
-                'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-colors',
+                'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
                 lang === 'te' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
               )}
             >

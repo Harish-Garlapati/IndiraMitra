@@ -46,6 +46,12 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
 
+    // Verify single active language mode in EN mode (no leaked Telugu inside main/nav)
+    const mainTextEn = await page.locator('main').innerText();
+    expect(/[\u0C00-\u0C7F]/.test(mainTextEn)).toBe(false);
+    const navTextEn = await bottomNav.innerText();
+    expect(/[\u0C00-\u0C7F]/.test(navTextEn)).toBe(false);
+
     // Check zero horizontal overflow across all 7 required viewports
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -103,13 +109,24 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
     await expect(page.getByText('Transaction Receipt Details')).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).last().click();
 
-    // 2. Loans -> EMI schedule modal & tabs
+    // 2. Loans, Payments & Meetings -> Services tab stays highlighted & schedule modal works
+    for (const svcSub of ['/member/loans', '/member/payments', '/member/meetings']) {
+      await page.goto(svcSub);
+      await expect(bottomNav.getByRole('link', { name: 'Services' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await assertNoHorizontalOverflow(page);
+    }
+
     await page.goto('/member/loans');
     await expect(page.getByRole('heading', { name: /Loans & EMI Repayment Schedule/i })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
     const scheduleBtn = page.getByRole('button', { name: /EMI Schedule/i }).first();
     if (await scheduleBtn.isVisible()) {
+      const box = await scheduleBtn.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
       await scheduleBtn.click();
       await expect(page.getByText(/Paid History/i)).toBeVisible();
       await page.getByRole('button', { name: /Paid History/i }).click();

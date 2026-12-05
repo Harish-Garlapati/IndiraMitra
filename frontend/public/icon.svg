@@ -1,16 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#E8F5EE"/>
-  <rect x="6" y="6" width="116" height="116" rx="24" stroke="#10A981" stroke-opacity="0.25" stroke-width="2" fill="#FFFFFF"/>
-  <!-- Rising Saffron Lotus / Sun Crown -->
-  <path d="M64 26C57 35 55 46 64 56C73 46 71 35 64 26Z" fill="#F59E0B"/>
-  <path d="M47 35C44 43 47 52 57 57C56 47 52 40 47 35Z" fill="#FBBF24"/>
-  <path d="M81 35C84 43 81 52 71 57C72 47 76 40 81 35Z" fill="#FBBF24"/>
-  <!-- Inner Community Leaves (Emerald) -->
-  <path d="M27 56C44 58 56 70 61 88C43 85 31 73 27 56Z" fill="#10A981"/>
-  <path d="M101 56C84 58 72 70 67 88C85 85 97 73 101 56Z" fill="#10A981"/>
-  <!-- Outer Embracing Hands / Leaves (Forest Green) -->
-  <path d="M22 72C40 76 54 88 64 102C43 101 26 89 22 72Z" fill="#086B50"/>
-  <path d="M106 72C88 76 74 88 64 102C85 101 102 89 106 72Z" fill="#086B50"/>
-  <!-- Trust Horizon Accent -->
-  <circle cx="64" cy="96" r="4" fill="#F59E0B"/>
+  <rect width="128" height="128" rx="30" fill="#F7F5EF"/>
+  <rect x="6" y="6" width="116" height="116" rx="25" fill="#FFFFFF" stroke="#E8DCD0" stroke-width="2.5"/>
+  <!-- Sakhi: Two Companions Cradling & Lifting in Shared Solidarity -->
+  <path d="M26 88C26 59 43.5 37 64 37" stroke="#075B46" stroke-width="9.5" stroke-linecap="round"/>
+  <path d="M102 88C102 59 84.5 37 64 37" stroke="#10A981" stroke-width="9.5" stroke-linecap="round"/>
+  <!-- Setu: Inner Arch Bridge Connecting Members -->
+  <path d="M36 81.5C45.5 69.5 54.8 64 64 64C73.2 64 82.5 69.5 92 81.5" stroke="#075B46" stroke-width="8" stroke-linecap="round"/>
+  <!-- Saffron Keystone Sun & Grounding Bridge -->
+  <circle cx="64" cy="26" r="8.5" fill="#D99A38"/>
+  <path d="M20 97C48 106.5 80 106.5 108 97" stroke="#D99A38" stroke-width="6.5" stroke-linecap="round"/>
+  <circle cx="43.5" cy="89" r="4.8" fill="#D99A38"/>
+  <circle cx="84.5" cy="89" r="4.8" fill="#D99A38"/>
 </svg>

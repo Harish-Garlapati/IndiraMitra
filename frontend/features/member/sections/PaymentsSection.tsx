@@ -126,7 +126,7 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                 </p>
               </div>
             </div>
-            <p className="font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+            <p className="font-display text-[16px] font-extrabold text-ink-primary tabular-nums">
               {formatCurrencyINR(paiseToRupeesString(categoryTotals.savingsPaise))}
             </p>
           </CardContent>
@@ -148,7 +148,7 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                 </p>
               </div>
             </div>
-            <p className="font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+            <p className="font-display text-[16px] font-extrabold text-ink-primary tabular-nums">
               {formatCurrencyINR(paiseToRupeesString(categoryTotals.loanPaise))}
             </p>
           </CardContent>
@@ -173,14 +173,14 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                 </p>
               </div>
             </div>
-            <p className="font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+            <p className="font-display text-[16px] font-extrabold text-ink-primary tabular-nums">
               {formatCurrencyINR(paiseToRupeesString(categoryTotals.otherPaise))}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Status Filter Pills */}
+      {/* Status Filter Pills (>= 44px touch height) */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Payment filters">
         {(
           [
@@ -194,7 +194,7 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
             type="button"
             onClick={() => setStatusFilter(pill.id)}
             className={cn(
-              'min-h-[40px] rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+              'min-h-[44px] rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
               statusFilter === pill.id
                 ? 'border-brand-700 bg-brand-700 text-white'
                 : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',
@@ -251,7 +251,7 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <p className="font-mono text-[15px] font-bold text-ink-primary tabular-nums">
+                      <p className="font-display text-[16px] font-extrabold text-ink-primary tabular-nums">
                         {formatCurrencyINR(p.amount)}
                       </p>
                       <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -331,7 +331,7 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
                   {selectedPayment.purposeType} • {selectedPayment.paymentMethod}
                 </p>
-                <p className="mt-1 font-mono text-[26px] font-bold text-brand-800 tabular-nums">
+                <p className="mt-1 font-display text-[28px] font-extrabold text-brand-700 tabular-nums">
                   {formatCurrencyINR(selectedPayment.amount)}
                 </p>
                 <div className="mt-2 flex justify-center gap-1.5">

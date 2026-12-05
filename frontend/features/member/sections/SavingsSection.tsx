@@ -4,7 +4,9 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Calendar,
   ChevronRight,
+  Clock,
   Download,
   Lock,
   Receipt,
@@ -23,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import {
   Table,
   TableBody,
@@ -39,6 +41,7 @@ import { RecordSavingsModal } from '../components/RecordSavingsModal';
 import {
   computeMonthlySavingsSeries,
   computeSavingsBreakdown,
+  decimalToPaise,
   paiseToRupeesString,
 } from '../lib/member-metrics';
 import { EmptyLedgerIllustration, GoldCoinsIllustration } from '../components/SakhiIllustrations';
@@ -67,6 +70,12 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
     [passbookQuery.data?.account?.currentBalance, data.summary.totalSavings, transactions],
   );
   const monthlySeries = useMemo(() => computeMonthlySavingsSeries(transactions, 6), [transactions]);
+
+  const targetPaise = decimalToPaise(shg?.monthlySavingsTarget || '0');
+  const goalPct =
+    targetPaise > 0n
+      ? Math.min(100, Math.round(Number((breakdown.currentMonthPaise * 10000n) / targetPaise) / 100))
+      : 0;
 
   const filteredTx = useMemo(() => {
     switch (filter) {
@@ -117,14 +126,14 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-ink-primary sm:text-[24px]">
+          <h1 className="font-display text-[21px] font-extrabold tracking-tight text-ink-primary sm:text-[25px]">
             {t('member.passbookTitle', 'Digital Savings Passbook')}
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-muted">{t('member.ledgerReadOnly')}</p>
+          <p className="mt-0.5 text-[12.5px] text-ink-secondary">{t('member.ledgerReadOnly')}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -139,21 +148,20 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
           )}
           <Button
             variant="outline"
-            size="sm"
             onClick={exportCsv}
-            className="min-h-[40px] rounded-xl"
+            className="min-h-[44px] rounded-xl border-line bg-surface"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Export CSV
+            <Download className="h-4 w-4 text-brand-700" aria-hidden="true" />
+            {lang === 'te' ? 'CSV డౌన్‌లోడ్' : 'Export CSV'}
           </Button>
         </div>
       </div>
 
-      {/* Overview | Transactions Segmented Pill Bar (Board 2 Screen 3) */}
+      {/* Overview | Transactions Segmented Pill Bar */}
       <div
         role="tablist"
         aria-label="Savings view switch"
-        className="grid grid-cols-2 rounded-full border border-brand-200 bg-brand-50/70 p-1 sm:max-w-xs"
+        className="grid grid-cols-2 rounded-full border border-line bg-surface p-1 shadow-2xs sm:max-w-xs"
       >
         <button
           type="button"
@@ -161,8 +169,10 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'OVERVIEW'}
           onClick={() => setTab('OVERVIEW')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
-            tab === 'OVERVIEW' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
+            tab === 'OVERVIEW'
+              ? 'bg-brand-700 text-white shadow-xs'
+              : 'text-ink-secondary hover:text-ink-primary',
           )}
         >
           {lang === 'te' ? 'సమీక్ష' : 'Overview'}
@@ -173,109 +183,153 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'TRANSACTIONS'}
           onClick={() => setTab('TRANSACTIONS')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
-            tab === 'TRANSACTIONS' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
+            tab === 'TRANSACTIONS'
+              ? 'bg-brand-700 text-white shadow-xs'
+              : 'text-ink-secondary hover:text-ink-primary',
           )}
         >
-          {lang === 'te' ? 'లావాదేవీలు' : `Transactions (${transactions.length})`}
+          {lang === 'te'
+            ? `లావాదేవీలు (${transactions.length})`
+            : `Transactions (${transactions.length})`}
         </button>
       </div>
 
-      {/* Fintech Passbook Hero Card */}
-      <Card className="overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-brand-800 via-brand-700 to-brand-500 text-white shadow-elevated">
-        <CardContent className="space-y-4 p-5">
-          <div className="flex items-start justify-between gap-3">
+      {/* Signature Forest Vault Passbook Hero Card */}
+      <Card className="relative overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] text-white shadow-elevated">
+        <div
+          aria-hidden="true"
+          className="h-[2.5px] w-full bg-gradient-to-r from-[#D99A38] via-[#E8B968]/40 to-transparent"
+        />
+        <CardContent className="p-5">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/20">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-semibold text-white">
                 <Lock className="h-3 w-3" aria-hidden="true" />
-                <span>{lang === 'te' ? 'రక్షిత ఖాతా' : 'Read-Only Ledger'}</span>
+                <span>{lang === 'te' ? 'రక్షిత ఖాతా' : 'Verified Ledger Balance'}</span>
               </div>
-              <p className="mt-2.5 text-[12px] font-medium text-brand-100">
+              <p className="mt-2.5 text-[13px] font-medium text-brand-100">
                 {t('member.verifiedBalance')}
               </p>
-              <p className="mt-0.5 font-mono text-[32px] font-bold leading-none tracking-tight tabular-nums sm:text-[36px]">
+              <p className="mt-0.5 font-display text-[34px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[38px]">
                 {formatCurrencyINR(paiseToRupeesString(breakdown.verifiedAvailablePaise))}
               </p>
-              <p className="mt-1 font-mono text-[11.5px] text-brand-100/85">
+              <p className="mt-1.5 font-mono text-[11.5px] text-brand-100/90">
                 {passbookQuery.data?.account?.accountNumber || '—'}
               </p>
             </div>
-            <GoldCoinsIllustration className="h-16 w-16" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 rounded-xl bg-white/12 p-3.5 sm:grid-cols-3">
-            <div>
-              <p className="text-[11px] text-brand-100">{t('member.monthlyContribution')}</p>
-              <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums">
-                {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] text-brand-100">{t('member.monthlyTarget')}</p>
-              <p className="mt-0.5 font-mono text-[15px] font-bold tabular-nums">
-                {formatCurrencyINR(shg?.monthlySavingsTarget || '0.00')}
-              </p>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <p className="text-[11px] text-brand-100">{t('member.pendingBalance')}</p>
-              <p className="mt-0.5 font-mono text-[15px] font-bold text-saffron-200 tabular-nums">
-                {formatCurrencyINR(paiseToRupeesString(breakdown.pendingDepositsPaise))}
-              </p>
-            </div>
+            <GoldCoinsIllustration className="h-20 w-20 sm:h-24 sm:w-24" />
           </div>
         </CardContent>
       </Card>
 
-      {/* Overview Split Tiles + Monthly Savings Trend Chart (strictly from real ledger entries) */}
+      {/* Overview Split Tiles + Progress + Trend Chart */}
       {tab === 'OVERVIEW' && (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Card className="rounded-2xl shadow-xs">
-              <CardContent className="p-4">
-                <p className="text-[11.5px] font-medium text-ink-muted">
-                  {t('member.monthlyContribution')}
-                </p>
-                <p className="mt-1 font-mono text-[18px] font-bold text-ink-primary tabular-nums">
-                  {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
-                </p>
-                <p className="mt-0.5 text-[11px] text-ink-muted">
-                  {lang === 'te' ? 'లక్ష్యం:' : 'Target:'}{' '}
-                  {formatCurrencyINR(shg?.monthlySavingsTarget || '0.00')}
-                </p>
+            <Card className="rounded-2xl shadow-card">
+              <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-brand-700">
+                    <Calendar className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <p className="min-w-0 text-[12px] font-semibold leading-tight text-ink-secondary">
+                    {t('member.monthlyContribution')}
+                  </p>
+                </div>
+                <div>
+                  <p className="font-display text-[20px] font-extrabold text-ink-primary tabular-nums sm:text-[22px]">
+                    {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
+                  </p>
+                  <div className="mt-1.5">
+                    <StatusBadge
+                      status={breakdown.currentMonthPaise > 0n ? 'PAID' : 'PENDING'}
+                      label={
+                        breakdown.currentMonthPaise > 0n
+                          ? lang === 'te'
+                            ? 'చెల్లించారు'
+                            : 'Paid'
+                          : lang === 'te'
+                            ? 'పెండింగ్'
+                            : 'Pending'
+                      }
+                    />
+                  </div>
+                </div>
               </CardContent>
             </Card>
-            <Card className="rounded-2xl shadow-xs">
-              <CardContent className="flex h-full flex-col justify-between p-4">
-                <p className="text-[11.5px] font-medium text-ink-muted">
-                  {lang === 'te' ? 'ఈ నెల స్థితి' : 'This Month Status'}
-                </p>
-                <div className="mt-1.5">
-                  <StatusBadge
-                    status={breakdown.currentMonthPaise > 0n ? 'PAID' : 'PENDING'}
-                    label={
-                      breakdown.currentMonthPaise > 0n
-                        ? lang === 'te'
-                          ? 'చెల్లించారు'
-                          : 'Paid'
-                        : lang === 'te'
-                          ? 'పెండింగ్'
-                          : 'Pending'
-                    }
-                  />
+
+            <Card className="rounded-2xl shadow-card">
+              <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-saffron-200 bg-saffron-50 text-saffron-600">
+                    <Clock className="h-4 w-4" aria-hidden="true" />
+                  </div>
+                  <p className="min-w-0 text-[12px] font-semibold leading-tight text-ink-secondary">
+                    {t('member.pendingBalance')}
+                  </p>
                 </div>
-                <p className="mt-1 text-[11px] text-ink-muted">
-                  {breakdown.currentMonthLabel || '—'}
-                </p>
+                <div>
+                  <p className="font-display text-[20px] font-extrabold text-ink-primary tabular-nums sm:text-[22px]">
+                    {formatCurrencyINR(paiseToRupeesString(breakdown.pendingDepositsPaise))}
+                  </p>
+                  <div className="mt-1.5">
+                    <StatusBadge
+                      status={breakdown.pendingDepositsPaise > 0n ? 'PENDING' : 'VERIFIED'}
+                      label={
+                        breakdown.pendingDepositsPaise > 0n
+                          ? lang === 'te'
+                            ? 'ఆమోదం పెండింగ్'
+                            : 'Pending Review'
+                          : lang === 'te'
+                            ? 'ధృవీకరించబడింది'
+                            : 'All Verified'
+                      }
+                    />
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </div>
+
+          {/* Monthly Savings Goal Progress Bar */}
+          <Card className="rounded-2xl shadow-card">
+            <CardContent className="space-y-2.5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-[15px] font-bold text-ink-primary">
+                  {lang === 'te' ? 'నెలవారీ పొదుపు పురోగతి' : 'Savings Progress'}
+                </span>
+                <span className="font-display text-[15px] font-extrabold text-brand-700 tabular-nums">
+                  {goalPct}%
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full border border-line bg-canvas">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#075B46] to-[#10A981] transition-all duration-300"
+                  style={{ width: `${goalPct}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
+                <span>
+                  <strong className="font-display font-bold text-ink-primary tabular-nums">
+                    {formatCurrencyINR(paiseToRupeesString(breakdown.currentMonthPaise))}
+                  </strong>{' '}
+                  / {formatCurrencyINR(shg?.monthlySavingsTarget || '0.00')}{' '}
+                  {t('member.monthlyTarget')}
+                </span>
+                <span className="text-[11.5px] font-medium text-ink-muted">
+                  {breakdown.currentMonthLabel || '—'}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
 
           {monthlySeries.length > 0 && (
             <Card className="rounded-2xl shadow-card">
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center justify-between text-[15px]">
                   <span>{t('member.savingsTrend', 'Savings Trend')}</span>
-                  <span className="font-mono text-[11px] font-medium text-ink-muted">
+                  <span className="text-[11.5px] font-semibold text-ink-muted">
                     INR ({monthlySeries.length}m)
                   </span>
                 </CardTitle>
@@ -285,17 +339,17 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={monthlySeries}
-                      margin={{ top: 6, right: 6, left: -18, bottom: 0 }}
+                      margin={{ top: 8, right: 6, left: -16, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E8DCD0" vertical={false} />
                       <XAxis
                         dataKey="label"
-                        tick={{ fontSize: 11, fill: '#667085' }}
+                        tick={{ fontSize: 11, fill: '#6C7F78' }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <YAxis
-                        tick={{ fontSize: 11, fill: '#667085' }}
+                        tick={{ fontSize: 11, fill: '#6C7F78' }}
                         axisLine={false}
                         tickLine={false}
                       />
@@ -303,23 +357,24 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                         formatter={(value: number) => formatCurrencyINR(value)}
                         contentStyle={{
                           borderRadius: '12px',
-                          borderColor: '#E4E7EC',
+                          borderColor: '#E8DCD0',
+                          backgroundColor: '#FFFFFF',
                           fontSize: '12px',
                         }}
                       />
                       <Bar
                         dataKey="verifiedRupees"
                         name={t('member.verifiedBalance')}
-                        fill="#086B50"
+                        fill="#075B46"
                         radius={[6, 6, 0, 0]}
-                        maxBarSize={32}
+                        maxBarSize={28}
                       />
                       <Bar
                         dataKey="pendingRupees"
                         name={t('member.pendingBalance')}
-                        fill="#F59E0B"
+                        fill="#D99A38"
                         radius={[6, 6, 0, 0]}
-                        maxBarSize={32}
+                        maxBarSize={28}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -330,7 +385,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         </>
       )}
 
-      {/* Filter Pills */}
+      {/* Filter Pills (>= 44px touch height) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Savings filters">
           {(
@@ -348,7 +403,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
               },
               {
                 id: 'REVERSAL',
-                label: lang === 'te' ? 'రద్దు / సర్దుబాటు' : 'Reversals',
+                label: lang === 'te' ? 'రద్దులు' : 'Reversals',
                 count: breakdown.reversalsCount,
               },
             ] as const
@@ -358,7 +413,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
               type="button"
               onClick={() => setFilter(pill.id)}
               className={cn(
-                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+                'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
                 filter === pill.id
                   ? 'border-brand-700 bg-brand-700 text-white'
                   : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',
@@ -368,7 +423,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
               <span
                 className={cn(
                   'rounded-full px-1.5 py-0.5 text-[10.5px]',
-                  filter === pill.id ? 'bg-white/20 text-white' : 'bg-surface-muted text-ink-muted',
+                  filter === pill.id ? 'bg-white/20 text-white' : 'bg-[#f2eee5] text-ink-muted',
                 )}
               >
                 {pill.count}
@@ -382,7 +437,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
       {displayedTransactions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">
           <EmptyLedgerIllustration />
-          <p className="mt-3 text-[14px] font-semibold text-ink-primary">
+          <p className="mt-3 font-display text-[15px] font-bold text-ink-primary">
             {lang === 'te' ? 'లావాదేవీలు లేవు' : 'No matching transactions'}
           </p>
           <p className="mt-1 text-[13px] text-ink-muted">
@@ -394,7 +449,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
       ) : (
         <>
           {/* Mobile Transaction Feed (< md) */}
-          <div className="space-y-2.5 md:hidden">
+          <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card md:hidden">
             {displayedTransactions.map((tx) => {
               const isNeg = tx.transactionType === 'REVERSAL' || Number(tx.amount) < 0;
               return (
@@ -402,13 +457,13 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                   key={tx.id}
                   type="button"
                   onClick={() => setSelectedTx(tx)}
-                  className="flex min-h-[70px] w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left shadow-xs transition-all hover:border-brand-300 active:scale-[0.99]"
+                  className="flex min-h-[72px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle active:bg-brand-50/40"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div
                       className={cn(
-                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                        isNeg ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700',
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas',
+                        isNeg ? 'text-rose-700' : 'text-brand-700',
                       )}
                     >
                       {isNeg ? (
@@ -418,7 +473,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-ink-primary">
+                      <p className="truncate text-[14px] font-bold text-ink-primary">
                         {tx.transactionType} • {tx.paymentMethod}
                       </p>
                       <p className="truncate font-mono text-[11px] text-ink-muted">
@@ -435,15 +490,15 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                     <div className="text-right">
                       <p
                         className={cn(
-                          'font-mono text-[14.5px] font-bold tabular-nums',
-                          isNeg ? 'text-rose-700' : 'text-brand-800',
+                          'font-display text-[15.5px] font-extrabold tabular-nums',
+                          isNeg ? 'text-rose-700' : 'text-brand-700',
                         )}
                       >
                         {isNeg ? '' : '+'}
                         {formatCurrencyINR(tx.amount)}
                       </p>
-                      <p className="font-mono text-[10.5px] text-ink-muted tabular-nums">
-                        Bal: {formatCurrencyINR(tx.balanceAfter)}
+                      <p className="text-[11px] text-ink-muted tabular-nums">
+                        {formatCurrencyINR(tx.balanceAfter)}
                       </p>
                     </div>
                     <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
@@ -453,18 +508,20 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
             })}
 
             {tab === 'OVERVIEW' && filteredTx.length > 5 && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-[44px] w-full rounded-xl"
-                onClick={() => setTab('TRANSACTIONS')}
-              >
-                {t('common.viewAll')} ({filteredTx.length})
-              </Button>
+              <div className="p-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-[44px] w-full rounded-xl"
+                  onClick={() => setTab('TRANSACTIONS')}
+                >
+                  {t('common.viewAll')} ({filteredTx.length})
+                </Button>
+              </div>
             )}
           </div>
 
-          {/* Desktop Clean Passbook Table (>= md) */}
+          {/* Desktop Passbook Table (>= md) */}
           <div className="hidden md:block">
             <TableContainer>
               <Table>
@@ -493,7 +550,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                         {formatDateShort(tx.transactionDate)}
                       </TableCell>
                       <TableCell>
-                        <span className="font-medium">
+                        <span className="font-semibold">
                           {tx.transactionType} • {tx.paymentMethod}
                         </span>
                         <div className="font-mono text-[11px] text-ink-muted">
@@ -542,8 +599,8 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                 </p>
                 <p
                   className={cn(
-                    'mt-1 font-mono text-[28px] font-bold tabular-nums',
-                    Number(selectedTx.amount) < 0 ? 'text-rose-700' : 'text-brand-800',
+                    'mt-1 font-display text-[30px] font-extrabold tabular-nums',
+                    Number(selectedTx.amount) < 0 ? 'text-rose-700' : 'text-brand-700',
                   )}
                 >
                   {formatCurrencyINR(selectedTx.amount)}
@@ -556,24 +613,28 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
 
               <div className="space-y-2.5 rounded-xl border border-line bg-surface-subtle p-3.5">
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Date</span>
-                  <span className="font-medium text-ink-primary">
+                  <span className="text-ink-muted">{lang === 'te' ? 'తేదీ' : 'Date'}</span>
+                  <span className="font-semibold text-ink-primary">
                     {formatDateShort(selectedTx.transactionDate)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Reference</span>
+                  <span className="text-ink-muted">{lang === 'te' ? 'రిఫరెన్స్' : 'Reference'}</span>
                   <span className="font-mono text-ink-primary">{selectedTx.transactionReference}</span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Balance After</span>
-                  <span className="font-mono font-semibold text-ink-primary tabular-nums">
+                  <span className="text-ink-muted">
+                    {lang === 'te' ? 'తరువాతి నిల్వ' : 'Balance After'}
+                  </span>
+                  <span className="font-display font-bold text-ink-primary tabular-nums">
                     {formatCurrencyINR(selectedTx.balanceAfter)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Receipt Code</span>
-                  <span className="font-mono font-semibold text-brand-800">
+                  <span className="text-ink-muted">
+                    {lang === 'te' ? 'రసీదు కోడ్' : 'Receipt Code'}
+                  </span>
+                  <span className="font-mono font-bold text-brand-700">
                     {selectedTx.receipt?.verificationCode || '—'}
                   </span>
                 </div>
@@ -590,7 +651,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                 className="min-h-[44px] w-full rounded-xl"
                 onClick={() => setSelectedTx(null)}
               >
-                Close
+                {t('common.close', 'Close')}
               </Button>
             </div>
           )}

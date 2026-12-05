@@ -17,11 +17,11 @@ const buttonVariants = cva(
         destructive: 'bg-rose-700 text-white hover:bg-rose-600 shadow-xs',
       },
       size: {
-        sm: 'h-8 px-3 text-[12px] font-medium',
-        default: 'h-[38px] px-4 py-2 text-[13px]',
-        lg: 'h-11 px-5 text-[14px] font-semibold',
-        icon: 'h-[38px] w-[38px] p-0',
-        'icon-sm': 'h-8 w-8 p-0',
+        sm: 'min-h-[44px] px-3.5 text-[12.5px] font-semibold',
+        default: 'min-h-[44px] px-4 py-2 text-[13.5px] font-semibold',
+        lg: 'min-h-[50px] px-5 text-[15px] font-bold',
+        icon: 'h-11 w-11 p-0',
+        'icon-sm': 'h-10 w-10 p-0',
       },
     },
     defaultVariants: {

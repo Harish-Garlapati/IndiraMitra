@@ -19,11 +19,11 @@ export function StatCard({
   badge?: React.ReactNode;
 }) {
   const toneMap = {
-    emerald: 'bg-emerald-50 text-brand-700 border-emerald-100',
-    navy: 'bg-slate-100 text-ink-primary border-slate-200',
-    amber: 'bg-amber-50 text-amber-800 border-amber-100',
+    emerald: 'bg-brand-50 text-brand-700 border-brand-200',
+    navy: 'bg-[#f2eee5] text-ink-primary border-line',
+    amber: 'bg-saffron-50 text-saffron-700 border-saffron-200',
     rose: 'bg-rose-50 text-rose-700 border-rose-100',
-    sky: 'bg-sky-50 text-sky-700 border-sky-100',
+    sky: 'bg-brand-50 text-brand-700 border-brand-100',
   };
 
   return (
@@ -40,7 +40,7 @@ export function StatCard({
             <Icon className="h-4 w-4" aria-hidden="true" />
           </div>
         </div>
-        <p className="mt-2 truncate text-[21px] font-semibold leading-tight tracking-tight text-ink-primary tabular-nums sm:text-[22px]">
+        <p className="mt-2 truncate font-display text-[21px] font-extrabold leading-tight tracking-tight text-ink-primary tabular-nums sm:text-[22px]">
           {value}
         </p>
         {subtitle && (

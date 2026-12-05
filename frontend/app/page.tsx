@@ -83,20 +83,20 @@ export default function HomePage() {
 
       <div className="mx-auto flex min-h-[calc(100vh-29px)] w-full max-w-md flex-col bg-surface shadow-card sm:my-6 sm:min-h-0 sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line">
         {/* Deep Forest Green Onboarding Top Section */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 px-5 pb-10 pt-5 text-white">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] px-5 pb-10 pt-5 text-white">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-brand-50 ring-1 ring-white/20">
               <Sparkles className="h-3.5 w-3.5 text-saffron-200" aria-hidden="true" />
               <span>{t('member.portalLabel')}</span>
             </div>
 
-            {/* Bilingual Segmented Pill Toggle */}
-            <div className="inline-flex rounded-full bg-white/15 p-0.5 ring-1 ring-white/25">
+            {/* Segmented Language Switcher (>= 44px touch height) */}
+            <div className="inline-flex rounded-full bg-white/15 p-1 ring-1 ring-white/25">
               <button
                 type="button"
                 onClick={() => setLang('en')}
                 className={cn(
-                  'min-h-[34px] rounded-full px-3 text-[12px] font-semibold transition-colors',
+                  'min-h-[44px] min-w-[48px] rounded-full px-3 text-[12px] font-bold transition-colors',
                   lang === 'en' ? 'bg-white text-brand-800 shadow-xs' : 'text-white/90 hover:text-white',
                 )}
               >
@@ -106,7 +106,7 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setLang('te')}
                 className={cn(
-                  'min-h-[34px] rounded-full px-3 text-[12px] font-semibold transition-colors',
+                  'min-h-[44px] min-w-[54px] rounded-full px-3 text-[12px] font-bold transition-colors',
                   lang === 'te' ? 'bg-white text-brand-800 shadow-xs' : 'text-white/90 hover:text-white',
                 )}
               >
@@ -116,15 +116,13 @@ export default function HomePage() {
           </div>
 
           <div className="mt-6 flex flex-col items-center text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2 shadow-elevated">
-              <SakhiLogoMark className="h-12 w-12" variant="light-bg" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white p-2.5 shadow-elevated">
+              <SakhiLogoMark className="h-12 w-12" variant="light" />
             </div>
-            <h1 className="mt-3.5 text-[28px] font-bold tracking-tight">
+            <h1 className="mt-3.5 font-display text-[28px] font-extrabold tracking-tight">
               {t('app.name', 'SakhiSetu')}
             </h1>
-            <p className="mt-1 text-[13px] font-medium text-brand-100">
-              {lang === 'te' ? 'సఖిసేతు • స్వయం సహాయక యాప్' : t('member.slogan')}
-            </p>
+            <p className="mt-1 text-[13px] font-medium text-brand-100">{t('member.slogan')}</p>
             <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-white/90">
               {t('member.welcomeAppDesc')}
             </p>
@@ -133,15 +131,15 @@ export default function HomePage() {
 
         {/* Rounded Mobile App Body Sheet */}
         <div className="-mt-5 flex-1 space-y-5 rounded-t-3xl bg-surface px-5 pb-6 pt-5">
-          <RuralSunriseIllustration className="h-[104px] rounded-2xl border border-brand-100" />
+          <RuralSunriseIllustration className="h-[104px] rounded-2xl border border-line" />
 
           <div className="space-y-2.5">
             <Link href="/login" className="block">
               <Button
                 size="lg"
-                className="min-h-[50px] w-full rounded-2xl bg-brand-700 text-[15px] font-semibold shadow-card hover:bg-brand-600"
+                className="min-h-[52px] w-full rounded-2xl bg-brand-700 text-[15px] font-bold shadow-card hover:bg-brand-600"
               >
-                {lang === 'te' ? 'సైన్ ఇన్ చేయండి (Sign In)' : 'Sign In to SakhiSetu'}
+                {lang === 'te' ? 'సైన్ ఇన్ చేయండి' : 'Sign In to SakhiSetu'}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </Link>

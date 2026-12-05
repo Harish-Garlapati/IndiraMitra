@@ -47,9 +47,8 @@ export function NotificationsSection({ data }: { data: MemberDashboardPayload })
         </div>
         {unreadCount > 0 && online && (
           <Button
-            size="sm"
             variant="outline"
-            className="min-h-[42px] rounded-xl"
+            className="min-h-[44px] rounded-xl"
             onClick={() => markAllReadMut.mutate()}
             loading={markAllReadMut.isPending}
           >
@@ -72,7 +71,7 @@ export function NotificationsSection({ data }: { data: MemberDashboardPayload })
             type="button"
             onClick={() => setFilter(pill.id)}
             className={cn(
-              'min-h-[40px] rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors',
+              'min-h-[44px] rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
               filter === pill.id
                 ? 'border-brand-700 bg-brand-700 text-white'
                 : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',

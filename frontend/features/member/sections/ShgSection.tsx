@@ -64,8 +64,8 @@ export function ShgSection({ data }: { data: MemberDashboardPayload }) {
   return (
     <div className="space-y-5">
       {/* Group Profile Card (Board 1 Screen D + Board 2 Details) */}
-      <Card className="overflow-hidden rounded-2xl border-brand-200/80 shadow-card">
-        <div className="bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 p-5 text-white">
+      <Card className="overflow-hidden rounded-2xl border-line shadow-card">
+        <div className="bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] p-5 text-white">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="rounded-2xl bg-white p-1.5 shadow-card">
@@ -75,7 +75,7 @@ export function ShgSection({ data }: { data: MemberDashboardPayload }) {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-100">
                   {t('member.myShg', 'My SHG Group')}
                 </p>
-                <h1 className="mt-0.5 truncate text-[19px] font-bold tracking-tight sm:text-[22px]">
+                <h1 className="mt-0.5 font-display text-[19px] font-extrabold leading-snug tracking-tight sm:text-[23px]">
                   {shgName}
                 </h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -104,12 +104,12 @@ export function ShgSection({ data }: { data: MemberDashboardPayload }) {
               {detail?.memberships ? detail.memberships.length : '—'}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-3 px-5 py-3">
-            <span className="flex items-center gap-2 text-ink-muted">
+          <div className="flex items-start justify-between gap-3 px-5 py-3">
+            <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-ink-muted">
               <MapPin className="h-4 w-4 text-brand-700" aria-hidden="true" />
               {lang === 'te' ? 'గ్రామం / మండలం' : 'Location'}
             </span>
-            <span className="truncate text-right font-medium text-ink-primary">
+            <span className="text-right font-medium leading-snug text-ink-primary">
               {shg.village?.name || shg.ulb?.name || '—'}, {shg.mandal?.name || '—'},{' '}
               {shg.district?.name || '—'}
             </span>
@@ -119,7 +119,7 @@ export function ShgSection({ data }: { data: MemberDashboardPayload }) {
               <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
               {t('member.monthlyTarget')}
             </span>
-            <span className="font-mono font-bold text-brand-800">
+            <span className="font-display text-[15px] font-extrabold text-brand-700 tabular-nums">
               {formatCurrencyINR(shg.monthlySavingsTarget)}
             </span>
           </div>

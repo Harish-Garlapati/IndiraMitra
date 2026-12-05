@@ -134,15 +134,19 @@ export function TableMoneyCell({
 }) {
   const toneClass = {
     default: 'text-ink-primary',
-    positive: 'text-emerald-800',
-    warning: 'text-amber-800',
+    positive: 'text-brand-700',
+    warning: 'text-saffron-700',
     danger: 'text-rose-700',
   }[tone];
 
   return (
     <TableCell
       align="right"
-      className={cn('font-mono text-[13px] font-semibold tabular-nums whitespace-nowrap', toneClass, className)}
+      className={cn(
+        'font-display text-[13.5px] font-bold tabular-nums whitespace-nowrap',
+        toneClass,
+        className,
+      )}
     >
       {formatCurrencyINR(amount)}
     </TableCell>

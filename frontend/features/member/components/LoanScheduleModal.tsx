@@ -50,7 +50,7 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="min-h-[42px] rounded-xl px-3.5">
+        <Button size="sm" variant="outline" className="min-h-[44px] rounded-xl px-3.5">
           {t('member.emiSchedule', 'EMI Schedule & History')}
         </Button>
       </DialogTrigger>
@@ -85,7 +85,7 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
                   type="button"
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    'inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors',
+                    'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors',
                     tab === item.id
                       ? 'border-brand-700 bg-brand-700 text-white'
                       : 'border-line bg-surface-subtle text-ink-secondary',
@@ -134,7 +134,7 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
                           <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                           {formatDateShort(inst.dueDate)}
                         </span>
-                        <span className="font-mono text-[14px] font-bold text-ink-primary tabular-nums">
+                        <span className="font-display text-[15px] font-extrabold text-ink-primary tabular-nums">
                           {formatCurrencyINR(inst.totalDue)}
                         </span>
                       </div>

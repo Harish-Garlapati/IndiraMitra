@@ -116,35 +116,35 @@ export default function LoginPage() {
 
         {/* Centered Brand Emblem & Warm Rural Sunrise Header */}
         <div className="px-5 pt-1 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 p-2 ring-1 ring-brand-200/70">
-            <SakhiLogoMark className="h-10 w-10" />
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface p-2 shadow-2xs">
+            <SakhiLogoMark className="h-10 w-10" variant="light" />
           </div>
-          <p className="mt-2 text-[12px] font-semibold uppercase tracking-wider text-brand-700">
+          <p className="mt-2 text-[12px] font-bold uppercase tracking-wider text-brand-700">
             {lang === 'te' ? 'సఖిసేతుకు స్వాగతం' : 'Welcome to'}
           </p>
-          <h1 className="text-[24px] font-bold leading-tight tracking-tight text-ink-primary">
-            SakhiSetu <span className="text-brand-700">{lang === 'te' ? '• సఖిసేతు' : ''}</span>
+          <h1 className="font-display text-[25px] font-extrabold leading-tight tracking-tight text-ink-primary">
+            {t('app.name', 'SakhiSetu')}
           </h1>
           <p className="mt-0.5 text-[12.5px] text-ink-muted">{t('member.slogan')}</p>
 
-          <RuralSunriseIllustration className="mt-3 h-[92px] rounded-2xl border border-brand-100" />
+          <RuralSunriseIllustration className="mt-3 h-[92px] rounded-2xl border border-line" />
         </div>
 
-        {/* Segmented Language Pill Toggle */}
+        {/* Segmented Language Pill Toggle (>= 44px touch targets) */}
         <div className="px-5 pt-4">
           <div
             role="group"
             aria-label={t('member.languagePref')}
-            className="grid grid-cols-2 rounded-full border border-brand-200/80 bg-brand-50/70 p-1"
+            className="grid grid-cols-2 rounded-full border border-line bg-surface-subtle p-1"
           >
             <button
               type="button"
               onClick={() => setLang('en')}
               className={cn(
-                'min-h-[40px] rounded-full text-[13px] font-semibold transition-all',
+                'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
                 lang === 'en'
                   ? 'bg-brand-700 text-white shadow-xs'
-                  : 'text-ink-secondary hover:text-brand-800',
+                  : 'text-ink-secondary hover:text-brand-700',
               )}
             >
               English
@@ -153,10 +153,10 @@ export default function LoginPage() {
               type="button"
               onClick={() => setLang('te')}
               className={cn(
-                'min-h-[40px] rounded-full text-[13px] font-semibold transition-all',
+                'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
                 lang === 'te'
                   ? 'bg-brand-700 text-white shadow-xs'
-                  : 'text-ink-secondary hover:text-brand-800',
+                  : 'text-ink-secondary hover:text-brand-700',
               )}
             >
               తెలుగు
@@ -175,7 +175,7 @@ export default function LoginPage() {
 
             <div>
               <Label htmlFor="username" required>
-                {lang === 'te' ? 'వినియోగదారు పేరు (Username)' : 'Username'}
+                {lang === 'te' ? 'వినియోగదారు పేరు' : 'Username'}
               </Label>
               <div className="relative mt-1">
                 <UserIcon
@@ -196,7 +196,7 @@ export default function LoginPage() {
 
             <div>
               <Label htmlFor="password" required>
-                {lang === 'te' ? 'పాస్‌వర్డ్ (Password)' : 'Password'}
+                {lang === 'te' ? 'పాస్‌వర్డ్' : 'Password'}
               </Label>
               <div className="relative mt-1">
                 <Lock
@@ -262,11 +262,11 @@ export default function LoginPage() {
             <Button
               type="submit"
               size="lg"
-              className="min-h-[50px] w-full rounded-2xl bg-brand-700 text-[15px] font-semibold shadow-card hover:bg-brand-600"
+              className="min-h-[52px] w-full rounded-2xl bg-brand-700 text-[15px] font-bold shadow-card hover:bg-brand-600"
               loading={isSubmitting}
             >
               <Lock className="h-4 w-4" aria-hidden="true" />
-              {isSubmitting ? 'Signing in...' : 'Sign In'}
+              {isSubmitting ? t('common.loading') : t('common.signIn', 'Sign In')}
             </Button>
           </form>
 

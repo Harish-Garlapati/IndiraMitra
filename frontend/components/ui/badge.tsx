@@ -13,11 +13,11 @@ import { cn } from '@/lib/utils';
 type BadgeSemantic = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 const SEMANTIC_STYLES: Record<BadgeSemantic, string> = {
-  success: 'bg-emerald-50 text-emerald-800 border-emerald-200/90',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200/90',
-  danger: 'bg-rose-50 text-rose-800 border-rose-200/90',
-  info: 'bg-sky-50 text-sky-800 border-sky-200/90',
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200/90',
+  success: 'bg-brand-100 text-brand-700 border-brand-200',
+  warning: 'bg-saffron-50 text-saffron-700 border-saffron-200',
+  danger: 'bg-rose-50 text-rose-800 border-rose-200',
+  info: 'bg-brand-50 text-brand-700 border-brand-200',
+  neutral: 'bg-[#f2eee5] text-ink-secondary border-line',
 };
 
 const STATUS_TO_SEMANTIC: Record<string, BadgeSemantic> = {

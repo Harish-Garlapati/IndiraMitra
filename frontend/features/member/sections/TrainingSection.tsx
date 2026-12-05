@@ -50,11 +50,13 @@ export function TrainingSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'COURSES'}
           onClick={() => setTab('COURSES')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'COURSES' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'కోర్సులు' : `Courses (${(coursesQuery.data || []).length})`}
+          {lang === 'te'
+            ? `కోర్సులు (${(coursesQuery.data || []).length})`
+            : `Courses (${(coursesQuery.data || []).length})`}
         </button>
         <button
           type="button"
@@ -62,11 +64,13 @@ export function TrainingSection({ data }: { data: MemberDashboardPayload }) {
           aria-selected={tab === 'ENROLLMENTS'}
           onClick={() => setTab('ENROLLMENTS')}
           className={cn(
-            'min-h-[40px] rounded-full px-4 text-[13px] font-semibold transition-all',
+            'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-all',
             tab === 'ENROLLMENTS' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
           )}
         >
-          {lang === 'te' ? 'నా సర్టిఫికెట్లు' : `Enrolled (${data.trainingEnrollments.length})`}
+          {lang === 'te'
+            ? `నా సర్టిఫికెట్లు (${data.trainingEnrollments.length})`
+            : `Enrolled (${data.trainingEnrollments.length})`}
         </button>
       </div>
 
