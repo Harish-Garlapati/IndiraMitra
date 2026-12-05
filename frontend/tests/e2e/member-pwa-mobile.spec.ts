@@ -19,9 +19,20 @@ async function loginAsMember(page: Page) {
 }
 
 async function assertNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
+  const overflow = await page.evaluate(() => {
+    const docOverflow = document.documentElement.scrollWidth - window.innerWidth;
+    const mainEl = document.querySelector('main');
+    if (!mainEl) return docOverflow;
+    const mainRight = mainEl.getBoundingClientRect().right;
+    let maxChildOverflow = 0;
+    for (const el of Array.from(mainEl.querySelectorAll('div, section, article, a, button'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.right - mainRight > maxChildOverflow) {
+        maxChildOverflow = r.right - mainRight;
+      }
+    }
+    return Math.max(docOverflow, maxChildOverflow);
+  });
   expect(overflow).toBeLessThanOrEqual(2);
 }
 

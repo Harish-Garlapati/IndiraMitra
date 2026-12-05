@@ -49,6 +49,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }, [stage, slideIndex]);
+
+  useEffect(() => {
     if (loading || !user) return;
     if (user.roles.includes('FIELD_OFFICER') || user.roles.includes('CRP')) {
       router.replace('/field');

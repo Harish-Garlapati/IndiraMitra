@@ -112,33 +112,33 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
 
           {/* Structured Key-Value Identity, Masked Phone, Masked Bank, Consent Summary */}
           <div className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-subtle/50 text-[13px]">
-            <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="flex items-center gap-2 text-ink-muted">
-                <Building2 className="h-4 w-4 text-brand-700" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3 px-4 py-3">
+              <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-ink-muted">
+                <Building2 className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
                 {t('member.myShg', 'SHG Group')}
               </span>
-              <span className="truncate text-right font-semibold text-ink-primary">
+              <span className="min-w-0 text-right font-semibold leading-snug text-ink-primary">
                 {shgDisplayName}
               </span>
             </div>
 
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="flex items-center gap-2 text-ink-muted">
-                <Phone className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                {t('member.maskedPhone')}
+              <span className="flex min-w-0 items-center gap-2 text-ink-muted">
+                <Phone className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                <span className="leading-snug">{t('member.maskedPhone')}</span>
               </span>
-              <span className="font-mono font-semibold text-ink-primary">
+              <span className="shrink-0 font-mono font-semibold text-ink-primary">
                 {member.phoneMasked}
               </span>
             </div>
 
             <div className="flex items-start justify-between gap-3 px-4 py-3">
-              <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-ink-muted">
-                <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                {t('member.maskedBank')}
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-ink-muted">
+                <Landmark className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                <span className="leading-snug">{t('member.maskedBank')}</span>
               </span>
               {primaryBank ? (
-                <div className="min-w-0 text-right">
+                <div className="max-w-[54%] shrink-0 text-right">
                   <p className="font-semibold leading-snug text-ink-primary">
                     {primaryBank.bankName}
                   </p>
@@ -152,13 +152,22 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
             </div>
 
             <div className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="flex items-center gap-2 text-ink-muted">
-                <ShieldCheck className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                {t('member.dpdpConsent')}
+              <span className="flex min-w-0 items-center gap-2 text-ink-muted">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                <span className="leading-snug">{t('member.dpdpConsent')}</span>
               </span>
               <StatusBadge
                 status={consents.length > 0 ? 'VERIFIED' : 'PENDING'}
-                label={consents.length > 0 ? 'Consented' : 'Review'}
+                className="shrink-0"
+                label={
+                  consents.length > 0
+                    ? lang === 'te'
+                      ? 'సమ్మతి ఉంది'
+                      : 'Consented'
+                    : lang === 'te'
+                      ? 'సమీక్ష'
+                      : 'Review'
+                }
               />
             </div>
           </div>

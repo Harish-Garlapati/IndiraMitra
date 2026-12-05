@@ -202,7 +202,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
       {/* 2. Signature Forest Vault Hero + Dual Monthly/Loan Summary Cards */}
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Hero Total Savings Vault (matching 06-home.png) */}
-        <Card className="relative overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] text-white shadow-elevated lg:col-span-7">
+        <Card className="relative min-w-0 overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] text-white shadow-elevated lg:col-span-7">
           <div
             aria-hidden="true"
             className="h-[2.5px] w-full bg-gradient-to-r from-[#D99A38] via-[#E8B968]/40 to-transparent"
@@ -256,7 +256,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
         </Card>
 
         {/* Compact 2-Column Split Summary Cards (360px safe!) */}
-        <div className="flex flex-col justify-between gap-2.5 lg:col-span-5">
+        <div className="flex min-w-0 flex-col justify-between gap-2.5 lg:col-span-5">
           <div className="flex items-center justify-between px-0.5">
             <h2 className="font-display text-[14px] font-bold text-ink-primary">
               {t('member.thisMonthStatus', "This Month's Payment Status")}
@@ -379,7 +379,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
 
       {/* 4. Upcoming Meeting Banner Strip + SHG / Activity Grid */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
           {/* Next Meeting Teaser (Board 3 Warm Highlight Strip) */}
           <Link
             href="/member/meetings"
@@ -407,15 +407,15 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
 
           {/* Compact SHG Group Summary */}
           {shg && (
-            <Card className="rounded-2xl shadow-card">
+            <Card className="min-w-0 overflow-hidden rounded-2xl shadow-card">
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-[15px] font-bold text-ink-primary">
+                  <h2 className="min-w-0 truncate font-display text-[15px] font-bold text-ink-primary">
                     {t('member.shgSummary')}
                   </h2>
                   <Link
                     href="/member/shg"
-                    className="inline-flex min-h-[44px] items-center gap-0.5 text-[12.5px] font-semibold text-brand-700 hover:underline"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-0.5 text-[12.5px] font-semibold text-brand-700 hover:underline"
                   >
                     {t('common.viewAll')}
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -424,21 +424,23 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
 
                 <Link
                   href="/member/shg"
-                  className="flex min-h-[64px] items-center justify-between gap-3 rounded-xl border border-line bg-surface-subtle p-3 transition-colors hover:border-brand-300"
+                  className="flex min-h-[64px] items-center justify-between gap-2.5 rounded-xl border border-line bg-surface-subtle p-3 transition-colors hover:border-brand-300"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <ShgCommunityEmblem className="h-11 w-11" />
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <ShgCommunityEmblem className="h-11 w-11 shrink-0" />
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-bold text-ink-primary">
                         {shgDisplayName}
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-ink-secondary">
+                      <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-secondary">
                         <MapPin className="h-3 w-3 shrink-0 text-brand-700" aria-hidden="true" />
-                        {shg.village?.name || shg.ulb?.name || '—'}, {shg.mandal?.name || '—'}
+                        <span className="truncate">
+                          {shg.village?.name || shg.ulb?.name || '—'}, {shg.mandal?.name || '—'}
+                        </span>
                       </p>
                     </div>
                   </div>
-                  <StatusBadge status={shg.verificationStatus} />
+                  <StatusBadge status={shg.verificationStatus} className="shrink-0" />
                 </Link>
               </CardContent>
             </Card>
@@ -446,15 +448,15 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
         </div>
 
         {/* Recent Activity Passbook Card */}
-        <Card className="rounded-2xl shadow-card lg:col-span-7">
+        <Card className="min-w-0 overflow-hidden rounded-2xl shadow-card lg:col-span-7">
           <CardContent className="p-4 sm:p-5">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="font-display text-[16px] font-bold text-ink-primary">
+              <h2 className="min-w-0 truncate font-display text-[16px] font-bold text-ink-primary">
                 {t('member.recentActivity')}
               </h2>
               <Link
                 href="/member/savings"
-                className="inline-flex min-h-[44px] items-center gap-0.5 text-[13px] font-semibold text-brand-700 hover:underline"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-0.5 text-[13px] font-semibold text-brand-700 hover:underline"
               >
                 {t('common.viewAll')}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -473,7 +475,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
                     href={item.href}
                     className="flex min-h-[64px] items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-surface-subtle"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-canvas font-display text-[15px] font-extrabold ${
                           item.positive ? 'text-brand-700' : 'text-saffron-600'
