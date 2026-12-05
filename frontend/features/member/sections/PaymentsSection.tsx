@@ -81,27 +81,39 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
     return items;
   }, [items, statusFilter]);
 
+  const formatPurpose = (purpose: string) => {
+    if (purpose === 'LOAN_REPAYMENT') {
+      return lang === 'te' ? 'రుణ వాయిదా చెల్లింపు' : 'Loan Repayment';
+    }
+    if (purpose === 'SAVINGS') {
+      return lang === 'te' ? 'పొదుపు చెల్లింపు' : 'Savings Contribution';
+    }
+    return lang === 'te' ? 'ఇతర చెల్లింపు' : purpose.replace(/_/g, ' ');
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-bold tracking-tight text-ink-primary sm:text-[24px]">
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="font-display text-[19px] font-extrabold leading-tight tracking-tight text-ink-primary sm:text-[23px]">
             {t('member.paymentsTitle', 'Payments & Reference History')}
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-muted">
+          <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
             {lang === 'te'
               ? 'యూపీఐ / బ్యాంక్ రిఫరెన్సులు ధృవీకరణ అయ్యే వరకు పెండింగ్‌లో ఉంటాయి.'
-              : 'User-entered UPI / Bank references remain Pending Confirmation until verified by provider reconciliation.'}
+              : 'User-entered UPI / Bank references remain Pending Confirmation until reconciled.'}
           </p>
         </div>
 
         {shg?.id && member.id && online && (
-          <RecordPaymentModal
-            shgId={shg.id}
-            memberId={member.id}
-            onSubmit={(b) => paymentMut.mutate(b)}
-            loading={paymentMut.isPending}
-          />
+          <div className="shrink-0">
+            <RecordPaymentModal
+              shgId={shg.id}
+              memberId={member.id}
+              onSubmit={(b) => paymentMut.mutate(b)}
+              loading={paymentMut.isPending}
+            />
+          </div>
         )}
       </div>
 
@@ -242,8 +254,8 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
                         <CreditCard className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-ink-primary">
-                          {p.purposeType} • {p.paymentMethod}
+                        <p className="truncate font-display text-[14px] font-bold text-ink-primary">
+                          {formatPurpose(p.purposeType)} • {p.paymentMethod}
                         </p>
                         <p className="truncate font-mono text-[11px] text-ink-muted">
                           {p.paymentNumber} • {formatDateShort(p.createdAt)}
@@ -342,13 +354,15 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
 
               <div className="space-y-2.5 rounded-xl border border-line bg-surface-subtle p-3.5">
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Date</span>
+                  <span className="text-ink-muted">{lang === 'te' ? 'తేదీ' : 'Date'}</span>
                   <span className="font-medium text-ink-primary">
                     {formatDateShort(selectedPayment.createdAt)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <span className="text-ink-muted">Reference / UTR</span>
+                  <span className="text-ink-muted">
+                    {lang === 'te' ? 'రిఫరెన్స్ / UTR' : 'Reference / UTR'}
+                  </span>
                   <span className="font-mono text-ink-primary">
                     {selectedPayment.paymentReference}
                   </span>
@@ -358,18 +372,19 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
               <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-3 text-[11.5px] text-ink-muted">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
                 <span>
-                  Online payments and manual UPI references are settled only after reconciliation
-                  confirmation.
+                  {lang === 'te'
+                    ? 'ఆన్‌లైన్ మరియు యూపీఐ చెల్లింపు రిఫరెన్సులు రీకన్సిలియేషన్ ధృవీకరణ తర్వాత మాత్రమే ఆమోదించబడతాయి.'
+                    : 'Online payments and manual UPI references are settled only after reconciliation confirmation.'}
                 </span>
               </p>
 
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-[44px] w-full rounded-xl"
+                className="min-h-[44px] w-full rounded-full"
                 onClick={() => setSelectedPayment(null)}
               >
-                Close
+                {t('common.close', 'Close')}
               </Button>
             </div>
           )}

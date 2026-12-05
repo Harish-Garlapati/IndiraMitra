@@ -20,7 +20,10 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import type { MeetingItem, MemberDashboardPayload } from '@/services';
-import { EmptyLedgerIllustration } from '../components/SakhiIllustrations';
+import {
+  EmptyLedgerIllustration,
+  MeetingCircleIllustration,
+} from '../components/SakhiIllustrations';
 
 type MeetingTab = 'UPCOMING' | 'PAST';
 
@@ -166,18 +169,23 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Highlighted Next Meeting Card matching Board 1 Screen 6 & Board 2 Preview */}
+          {/* Highlighted Next Meeting Card matching 20-meetings.png (Board 1 Bot-2 & Board 3 Bot-7) */}
           {tab === 'UPCOMING' && spotlight && spotlight.status === 'SCHEDULED' && (
-            <Card className="overflow-hidden rounded-2xl border-saffron-200 bg-gradient-to-br from-saffron-50/90 via-white to-brand-50/60 shadow-card">
-              <CardContent className="space-y-3.5 p-5">
+            <Card className="overflow-hidden rounded-2xl border-saffron-200 bg-surface shadow-card">
+              <div className="border-b border-saffron-100 bg-saffron-50/40 p-2.5 pb-0">
+                <MeetingCircleIllustration className="h-[108px] rounded-t-xl" />
+              </div>
+              <CardContent className="space-y-3.5 p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-saffron-100 px-2.5 py-0.5 text-[11px] font-bold text-saffron-700">
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                       {lang === 'te' ? 'తదుపరి సమావేశం' : 'Next Meeting'}
                     </span>
-                    <h2 className="mt-2 text-[17px] font-bold text-ink-primary">{spotlight.title}</h2>
-                    <p className="mt-0.5 font-mono text-[13px] font-semibold text-brand-800">
+                    <h2 className="mt-2 font-display text-[17px] font-extrabold text-ink-primary">
+                      {spotlight.title}
+                    </h2>
+                    <p className="mt-0.5 font-mono text-[12.5px] font-semibold text-brand-800">
                       {formatDateShort(spotlight.scheduledAt)} •{' '}
                       {formatMeetingTime(spotlight.scheduledAt)}
                     </p>
@@ -190,7 +198,7 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
                   <span>{spotlight.venue}</span>
                 </div>
 
-                <div className="rounded-xl border border-brand-100 bg-white/80 p-3 text-[13px] text-ink-secondary">
+                <div className="rounded-xl border border-brand-100 bg-brand-50/40 p-3 text-[13px] text-ink-secondary">
                   <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     {lang === 'te' ? 'సమావేశ అజెండా' : 'Meeting Agenda'}
                   </p>
@@ -201,18 +209,18 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="min-h-[44px] flex-1 rounded-xl border-brand-200 bg-brand-50/70 text-brand-700 hover:bg-brand-100"
+                    className="min-h-[44px] flex-1 rounded-full border-brand-200 bg-brand-50/70 text-brand-700 hover:bg-brand-100"
                     onClick={() => downloadIcsEvent(spotlight)}
                   >
                     <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-                    {lang === 'te' ? 'క్యాలెండర్‌కు జోడించండి' : 'Add to Calendar'}
+                    {lang === 'te' ? 'క్యాలెండర్' : 'Add to Calendar'}
                   </Button>
                   <Button
                     type="button"
-                    className="min-h-[44px] flex-1 rounded-xl"
+                    className="min-h-[44px] flex-1 rounded-full bg-brand-700 hover:bg-brand-600"
                     onClick={() => setSelectedMeetingId(spotlight.id)}
                   >
-                    {lang === 'te' ? 'వివరాలు & తీర్మానాలు' : 'Details & Resolutions'}
+                    {lang === 'te' ? 'వివరాలు చూడండి' : 'View Details'}
                   </Button>
                 </div>
               </CardContent>
@@ -417,10 +425,10 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-[44px] w-full rounded-xl"
+                className="min-h-[44px] w-full rounded-full"
                 onClick={() => setSelectedMeetingId(null)}
               >
-                Close
+                {t('common.close', 'Close')}
               </Button>
             </div>
           ) : null}

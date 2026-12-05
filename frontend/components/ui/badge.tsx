@@ -45,7 +45,6 @@ const STATUS_TO_SEMANTIC: Record<string, BadgeSemantic> = {
   MEDIUM: 'warning',
   RECONCILIATION_REQUIRED: 'warning',
   UNCONFIRMED: 'warning',
-  REVERSED: 'warning',
   CASH_RECORDED: 'info',
 
   IN_PROGRESS: 'info',
@@ -56,6 +55,7 @@ const STATUS_TO_SEMANTIC: Record<string, BadgeSemantic> = {
   RURAL: 'info',
   URBAN: 'info',
 
+  REVERSED: 'danger',
   OVERDUE: 'danger',
   REJECTED: 'danger',
   FAILED: 'danger',

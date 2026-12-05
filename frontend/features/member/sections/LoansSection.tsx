@@ -5,20 +5,20 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Calendar,
-  ChevronDown,
   ChevronRight,
-  ChevronUp,
   CreditCard,
   FileText,
-  Landmark,
+  Info,
+  ShieldCheck,
 } from 'lucide-react';
 import { useApplyLoan, useI18n, useLoanApplications, useLoans, useOnlineStatus } from '@/hooks';
 import { cn, formatCurrencyINR, formatDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
-import type { MemberDashboardPayload } from '@/services';
+import type { LoanAccountItem, MemberDashboardPayload } from '@/services';
 import { LoanRequestModal } from '../components/LoanRequestModal';
 import { LoanScheduleModal } from '../components/LoanScheduleModal';
 import {
@@ -26,7 +26,7 @@ import {
   decimalToPaise,
   paiseToRupeesString,
 } from '../lib/member-metrics';
-import { GoldCoinsIllustration, NoLoansIllustration } from '../components/SakhiIllustrations';
+import { NoLoansIllustration } from '../components/SakhiIllustrations';
 
 type LoanTab = 'LOANS' | 'APPLICATIONS';
 
@@ -39,12 +39,16 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
   const loanAppMut = useApplyLoan();
 
   const [tab, setTab] = useState<LoanTab>('LOANS');
-  const [expandedLoanId, setExpandedLoanId] = useState<number | null>(null);
+  const [detailLoan, setDetailLoan] = useState<LoanAccountItem | null>(null);
 
-  const myLoans = useMemo(
-    () => (loansQuery.data || []).filter((l) => l.memberId === member.id),
-    [loansQuery.data, member.id],
-  );
+  const myLoans = useMemo(() => {
+    const rank = (status: string) =>
+      status === 'OVERDUE' ? 0 : status === 'ACTIVE' || status === 'DISBURSED' ? 1 : 2;
+    return (loansQuery.data || [])
+      .filter((l) => l.memberId === member.id)
+      .slice()
+      .sort((a, b) => rank(a.status) - rank(b.status) || b.id - a.id);
+  }, [loansQuery.data, member.id]);
   const myApps = useMemo(
     () => (loanAppsQuery.data || []).filter((a) => a.memberId === member.id),
     [loanAppsQuery.data, member.id],
@@ -52,67 +56,47 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
   const portfolio = useMemo(() => computeLoanMetrics(myLoans), [myLoans]);
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[21px] font-extrabold tracking-tight text-ink-primary sm:text-[25px]">
+    <div className="space-y-3.5 sm:space-y-4">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="font-display text-[19px] font-extrabold leading-tight tracking-tight text-ink-primary sm:text-[23px]">
             {t('member.loansTitle', 'Loans & EMI Repayment Schedule')}
           </h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-secondary">
+          <p className="mt-0.5 text-[12px] leading-snug text-ink-secondary">
             {lang === 'te'
               ? 'అసలు, వడ్డీ మరియు ఈఎంఐ వాయిదాల పూర్తి వివరాలు.'
-              : 'Principal, interest, overdue alerts, and upcoming EMI installment schedules.'}
+              : 'Separated principal, interest & upcoming EMI schedules.'}
           </p>
         </div>
 
         {shg?.id && member.id && online && (
-          <LoanRequestModal
-            shgId={shg.id}
-            memberId={member.id}
-            onSubmit={(body) => loanAppMut.mutate(body)}
-            loading={loanAppMut.isPending}
-          />
+          <div className="shrink-0">
+            <LoanRequestModal
+              shgId={shg.id}
+              memberId={member.id}
+              onSubmit={(body) => loanAppMut.mutate(body)}
+              loading={loanAppMut.isPending}
+            />
+          </div>
         )}
       </div>
 
-      {/* Portfolio Summary Hero Card (rendered prominently when member has active/historical loans) */}
-      {myLoans.length > 0 && (
-        <Card className="relative overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] text-white shadow-elevated">
-          <div
-            aria-hidden="true"
-            className="h-[2.5px] w-full bg-gradient-to-r from-[#D99A38] via-[#E8B968]/40 to-transparent"
-          />
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold uppercase tracking-wider text-brand-100">
-                  {t('member.outstandingPrincipal')}
-                </p>
-                <p className="mt-1 font-display text-[32px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[36px]">
-                  {formatCurrencyINR(paiseToRupeesString(portfolio.outstandingPrincipalPaise))}
-                </p>
-              </div>
-              <GoldCoinsIllustration className="h-16 w-16" />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-white/15 bg-white/12 p-3 text-[12px]">
-              <div>
-                <span className="text-brand-100">
-                  {lang === 'te' ? 'యాక్టివ్ రుణాలు' : 'Active Loans'}
-                </span>
-                <p className="mt-0.5 font-display text-[17px] font-extrabold tabular-nums">
-                  {portfolio.activeLoans.length}
-                </p>
-              </div>
-              <div>
-                <span className="text-brand-100">{t('member.repaymentProgress')}</span>
-                <p className="mt-0.5 font-display text-[17px] font-extrabold tabular-nums">
-                  {portfolio.repaymentProgressPct}%
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Multi-Loan Portfolio Summary Banner (when member holds >1 loan) */}
+      {myLoans.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-800/15 bg-gradient-to-r from-[#075B46] to-[#10A981] px-4 py-3 text-white shadow-card">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-100">
+              {t('member.outstandingPrincipal')} ({portfolio.activeLoans.length}{' '}
+              {lang === 'te' ? 'యాక్టివ్' : 'Active'})
+            </p>
+            <p className="font-display text-[22px] font-extrabold tabular-nums">
+              {formatCurrencyINR(paiseToRupeesString(portfolio.outstandingPrincipalPaise))}
+            </p>
+          </div>
+          <span className="rounded-full bg-white/15 px-3 py-1 font-display text-[13px] font-bold tabular-nums">
+            {portfolio.repaymentProgressPct}% {lang === 'te' ? 'చెల్లించబడింది' : 'Repaid'}
+          </span>
+        </div>
       )}
 
       {/* My Loans | Applications Segmented Pill Bar (>= 44px touch height) */}
@@ -182,6 +166,7 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
       ) : tab === 'LOANS' ? (
         <div className="space-y-4">
           {myLoans.length === 0 ? (
+            /* SCREEN 13: EMPTY LOANS STATE */
             <div className="space-y-4">
               <Card className="rounded-2xl shadow-card">
                 <CardContent className="space-y-4 px-5 py-7 text-center">
@@ -231,6 +216,7 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
               </div>
             </div>
           ) : (
+            /* SCREENS 11 & 12: ACTIVE LOAN CARD MATCHING BOARD 2 MID-3 & BOARD 3 BOT-3 */
             myLoans.map((loan) => {
               const sanc = decimalToPaise(loan.sanctionedPrincipal);
               const out = decimalToPaise(loan.outstandingPrincipal);
@@ -240,83 +226,60 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
                   ? Math.min(100, Math.round(Number((repaid * 10000n) / sanc) / 100))
                   : 0;
               const nextInst = loan.schedules?.[0]?.installments?.[0] || null;
-              const isExpanded = expandedLoanId === loan.id;
 
               return (
                 <Card
                   key={loan.id}
                   className="overflow-hidden rounded-2xl border-l-4 border-l-saffron-500 shadow-card"
                 >
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                  <CardContent className="space-y-4 p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <CardTitle className="flex flex-wrap items-center gap-2 text-[15.5px]">
-                          <Landmark className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                          <span className="font-mono">{loan.loanNumber}</span>
+                        <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge status={loan.status} />
-                        </CardTitle>
-                        <CardDescription className="mt-1 text-ink-secondary">
-                          {loan.lenderName} ({loan.lenderCategory.replace(/_/g, ' ')})
+                          <span className="font-mono text-[11.5px] font-semibold text-ink-muted">
+                            {loan.loanNumber}
+                          </span>
+                        </div>
+                        <p className="mt-2.5 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          {t('member.outstandingPrincipal')}
+                        </p>
+                        <p className="mt-0.5 font-display text-[30px] font-extrabold leading-none tracking-tight text-ink-primary tabular-nums">
+                          {formatCurrencyINR(loan.outstandingPrincipal)}
+                        </p>
+                        <p className="mt-1.5 text-[12.5px] font-medium text-ink-secondary">
+                          {loan.lenderName}
                           {loan.loanApplication?.purpose
                             ? ` • ${loan.loanApplication.purpose}`
                             : ''}
-                        </CardDescription>
+                        </p>
                       </div>
-                      <LoanScheduleModal loanId={loan.id} loanNumber={loan.loanNumber} />
                     </div>
-                  </CardHeader>
 
-                  <CardContent className="space-y-3.5">
+                    {/* Progress bar matching Board 3 Bot-3 */}
                     <div className="space-y-1.5">
-                      <div className="flex justify-between text-[12px]">
-                        <span className="text-ink-muted">{t('member.repaymentProgress')}</span>
-                        <span className="font-display font-extrabold text-brand-700 tabular-nums">
-                          {pct}%
-                        </span>
-                      </div>
                       <div className="h-2.5 w-full overflow-hidden rounded-full border border-line bg-canvas">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-[#075B46] to-[#10A981] transition-all"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-surface-subtle p-3.5 text-[12.5px] sm:grid-cols-4">
-                      <div>
-                        <span className="text-ink-muted">
-                          {lang === 'te' ? 'మంజూరు మొత్తం' : 'Sanctioned'}
+                      <div className="flex justify-between text-[12px] text-ink-muted">
+                        <span>
+                          {lang === 'te' ? 'మంజూరు:' : 'Sanctioned:'}{' '}
+                          <strong className="font-display font-bold text-ink-primary tabular-nums">
+                            {formatCurrencyINR(loan.sanctionedPrincipal)}
+                          </strong>
                         </span>
-                        <p className="mt-0.5 font-display text-[15px] font-bold text-ink-primary tabular-nums">
-                          {formatCurrencyINR(loan.sanctionedPrincipal)}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-ink-muted">{t('member.outstandingPrincipal')}</span>
-                        <p className="mt-0.5 font-display text-[15px] font-bold text-saffron-700 tabular-nums">
-                          {formatCurrencyINR(loan.outstandingPrincipal)}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-ink-muted">
-                          {lang === 'te' ? 'వడ్డీ బాకీ' : 'Interest Due'}
+                        <span className="font-display font-extrabold text-brand-700 tabular-nums">
+                          {pct}% {lang === 'te' ? 'చెల్లించారు' : 'Repaid'}
                         </span>
-                        <p className="mt-0.5 font-display text-[15px] font-bold text-ink-primary tabular-nums">
-                          {formatCurrencyINR(loan.outstandingInterest)}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-ink-muted">
-                          {lang === 'te' ? 'వడ్డీ / కాలం' : 'Rate / Tenure'}
-                        </span>
-                        <p className="mt-0.5 font-display text-[15px] font-bold text-ink-primary">
-                          {loan.annualInterestRate}% • {loan.tenureMonths}m
-                        </p>
                       </div>
                     </div>
 
+                    {/* Separated Next EMI Box (Board 2 & Board 3) */}
                     {nextInst && (
-                      <div className="space-y-2 rounded-2xl border border-[#c3ded0] bg-brand-50 p-3.5 text-[12.5px]">
+                      <div className="space-y-2 rounded-2xl border border-[#c3ded0] bg-brand-50/70 p-3.5 text-[12.5px]">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 font-display font-bold text-brand-700">
                             <Calendar className="h-4 w-4 text-brand-700" aria-hidden="true" />
@@ -329,6 +292,9 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="font-display text-[22px] font-extrabold text-ink-primary tabular-nums">
                             {formatCurrencyINR(nextInst.totalDue)}
+                          </span>
+                          <span className="text-[11.5px] font-semibold text-ink-muted">
+                            {loan.annualInterestRate}% p.a. • {loan.tenureMonths}m
                           </span>
                         </div>
 
@@ -349,73 +315,43 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
                       </div>
                     )}
 
-                    {/* Expandable Principal / Interest Separation & Record Reference */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                    {/* Board 2 & Board 3 Structured Action Links + Primary Payment CTA */}
+                    <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-subtle/50">
+                      <div className="flex items-center justify-between px-3 py-2">
+                        <LoanScheduleModal
+                          loanId={loan.id}
+                          loanNumber={loan.loanNumber}
+                          sanctionedPrincipal={loan.sanctionedPrincipal}
+                          outstandingPrincipal={loan.outstandingPrincipal}
+                          loanStatus={loan.status}
+                        />
+                        <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      </div>
+
                       <button
                         type="button"
-                        onClick={() => setExpandedLoanId(isExpanded ? null : loan.id)}
-                        className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-2 text-[13px] font-bold text-brand-700 hover:bg-brand-50"
+                        onClick={() => setDetailLoan(loan)}
+                        className="flex min-h-[50px] w-full items-center justify-between px-4 py-2.5 text-left transition-colors hover:bg-surface-subtle"
                       >
-                        {isExpanded
-                          ? lang === 'te'
-                            ? 'వివరాలు దాచు'
-                            : 'Hide Account Details'
-                          : lang === 'te'
-                            ? 'పూర్తి వివరాలు చూడండి'
-                            : 'View Principal & Interest Split'}
-                        {isExpanded ? (
-                          <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
-
-                      <Link href="/member/payments">
-                        <Button variant="outline" className="min-h-[44px] rounded-xl">
-                          <CreditCard className="h-4 w-4 text-brand-700" aria-hidden="true" />
-                          {lang === 'te' ? 'చెల్లింపు నమోదు' : 'Record EMI Ref'}
-                        </Button>
-                      </Link>
-                    </div>
-
-                    {isExpanded && (
-                      <div className="space-y-2 rounded-xl border border-line bg-surface-subtle p-3.5 text-[12.5px] text-ink-secondary">
-                        <div className="flex justify-between">
-                          <span>
-                            {lang === 'te' ? 'చెల్లించిన అసలు' : 'Principal Repaid to Date'}
-                          </span>
-                          <span className="font-display font-bold text-brand-700 tabular-nums">
-                            {formatCurrencyINR(paiseToRupeesString(repaid))}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
+                        <span className="inline-flex items-center gap-2.5 text-[13.5px] font-bold text-ink-primary">
+                          <Info className="h-4 w-4 text-brand-700" aria-hidden="true" />
                           <span>
                             {lang === 'te'
-                              ? 'బాకీ అసలు (ప్రత్యేక ఖాతా)'
-                              : 'Principal Outstanding (Separated Ledger)'}
+                              ? 'రుణ పూర్తి వివరాలు & అసలు/వడ్డీ ఖాతా'
+                              : 'Loan Details & Principal/Interest Split'}
                           </span>
-                          <span className="font-display font-bold text-ink-primary tabular-nums">
-                            {formatCurrencyINR(loan.outstandingPrincipal)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>
-                            {lang === 'te' ? 'వడ్డీ బాకీ మొత్తం' : 'Accrued Interest Due'}
-                          </span>
-                          <span className="font-display font-bold text-ink-primary tabular-nums">
-                            {formatCurrencyINR(loan.outstandingInterest)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>
-                            {lang === 'te' ? 'వాయిదా విధానం' : 'Repayment Frequency / Category'}
-                          </span>
-                          <span className="font-semibold text-ink-primary">
-                            {lang === 'te' ? 'నెలవారీ' : 'Monthly'} •{' '}
-                            {loan.lenderCategory.replace(/_/g, ' ')}
-                          </span>
-                        </div>
-                      </div>
+                        </span>
+                        <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    {loan.status !== 'CLOSED' && (
+                      <Link href="/member/payments" className="block">
+                        <Button className="min-h-[48px] w-full rounded-full bg-brand-700 font-bold hover:bg-brand-600">
+                          <CreditCard className="h-4 w-4" aria-hidden="true" />
+                          {lang === 'te' ? 'ఈఎంఐ చెల్లింపు నమోదు' : 'Record EMI Reference'}
+                        </Button>
+                      </Link>
                     )}
                   </CardContent>
                 </Card>
@@ -468,6 +404,108 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
           </CardContent>
         </Card>
       )}
+
+      {/* SCREEN 15: LOAN DETAILS MODAL */}
+      <Dialog open={Boolean(detailLoan)} onOpenChange={(o) => !o && setDetailLoan(null)}>
+        <DialogContent
+          title={lang === 'te' ? 'రుణ ఖాతా పూర్తి వివరాలు' : 'Loan Account Details'}
+          description={detailLoan ? `${detailLoan.loanNumber} • ${detailLoan.lenderName}` : undefined}
+          className="max-w-md"
+        >
+          {detailLoan && (() => {
+            const sanc = decimalToPaise(detailLoan.sanctionedPrincipal);
+            const out = decimalToPaise(detailLoan.outstandingPrincipal);
+            const repaid = sanc > out ? sanc - out : 0n;
+            return (
+              <div className="space-y-4 text-[13px]">
+                <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-center">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
+                    {t('member.outstandingPrincipal')}
+                  </p>
+                  <p className="mt-1 font-display text-[28px] font-extrabold text-brand-700 tabular-nums">
+                    {formatCurrencyINR(detailLoan.outstandingPrincipal)}
+                  </p>
+                  <div className="mt-2 flex justify-center">
+                    <StatusBadge status={detailLoan.status} />
+                  </div>
+                </div>
+
+                <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface-subtle text-[13px]">
+                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <span className="text-ink-muted">
+                      {lang === 'te' ? 'మంజూరు మొత్తం' : 'Sanctioned Principal'}
+                    </span>
+                    <span className="font-display font-bold text-ink-primary tabular-nums">
+                      {formatCurrencyINR(detailLoan.sanctionedPrincipal)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <span className="text-ink-muted">
+                      {lang === 'te' ? 'చెల్లించిన అసలు' : 'Principal Repaid'}
+                    </span>
+                    <span className="font-display font-bold text-brand-700 tabular-nums">
+                      {formatCurrencyINR(paiseToRupeesString(repaid))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <span className="text-ink-muted">
+                      {lang === 'te' ? 'వడ్డీ బాకీ' : 'Accrued Interest Due'}
+                    </span>
+                    <span className="font-display font-bold text-ink-primary tabular-nums">
+                      {formatCurrencyINR(detailLoan.outstandingInterest)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <span className="text-ink-muted">
+                      {lang === 'te' ? 'వడ్డీ రేటు / కాలవ్యవధి' : 'Interest Rate & Tenure'}
+                    </span>
+                    <span className="font-semibold text-ink-primary">
+                      {detailLoan.annualInterestRate}% p.a. • {detailLoan.tenureMonths}{' '}
+                      {lang === 'te' ? 'నెలలు' : 'months'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-3 px-4 py-2.5">
+                    <span className="text-ink-muted">
+                      {lang === 'te' ? 'రుణ విభాగం' : 'Lender Category'}
+                    </span>
+                    <span className="font-semibold text-ink-primary">
+                      {detailLoan.lenderCategory.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  {detailLoan.loanApplication?.purpose && (
+                    <div className="flex justify-between gap-3 px-4 py-2.5">
+                      <span className="text-ink-muted">
+                        {lang === 'te' ? 'రుణ ఉద్దేశ్యం' : 'Loan Purpose'}
+                      </span>
+                      <span className="text-right font-semibold text-ink-primary">
+                        {detailLoan.loanApplication.purpose}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-3 text-[11.5px] text-ink-muted">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                  <span>
+                    {lang === 'te'
+                      ? 'అసలు మరియు వడ్డీ ఖాతాలు విడివిడిగా బ్యాంక్/సంఘ రికార్డుల ప్రకారం నిర్వహించబడతాయి.'
+                      : 'Principal and interest are tracked in separated accounting balances sourced from your verified loan ledger.'}
+                  </span>
+                </p>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-[44px] w-full rounded-full"
+                  onClick={() => setDetailLoan(null)}
+                >
+                  {t('common.close', 'Close')}
+                </Button>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -165,29 +165,29 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
         </CardContent>
       </Card>
 
-      {/* Bilingual Toggle Card */}
+      {/* Active Language Selector Card */}
       <Card className="rounded-2xl shadow-card">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+        <CardContent className="flex items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
               <Globe className="h-5 w-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="font-display text-[14.5px] font-bold text-ink-primary">
                 {t('member.languagePref')}
               </p>
-              <p className="text-[12px] text-ink-muted">
-                {lang === 'te' ? 'సక్రియ భాషను ఎంచుకోండి' : 'Choose active interface language'}
+              <p className="text-[12px] leading-snug text-ink-muted">
+                {lang === 'te' ? 'యాప్ భాష' : 'App language'}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-line bg-surface-subtle p-1">
+          <div className="grid shrink-0 grid-cols-2 gap-1 rounded-full border border-line bg-surface-subtle p-1">
             <button
               type="button"
               onClick={() => switchLang('en')}
               className={cn(
-                'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
+                'min-h-[44px] rounded-full px-3.5 text-[12.5px] font-bold transition-colors',
                 lang === 'en' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
               )}
             >
@@ -197,7 +197,7 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
               type="button"
               onClick={() => switchLang('te')}
               className={cn(
-                'min-h-[44px] rounded-full px-4 text-[13px] font-bold transition-colors',
+                'min-h-[44px] rounded-full px-3.5 text-[12.5px] font-bold transition-colors',
                 lang === 'te' ? 'bg-brand-700 text-white shadow-xs' : 'text-ink-secondary',
               )}
             >

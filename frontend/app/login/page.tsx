@@ -24,7 +24,7 @@ import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
 import { Checkbox, FieldError, Input, Label, PasswordInput } from '@/components/ui/form-controls';
 import {
   RuralSunriseIllustration,
-  SakhiLogoMark,
+  SakhiWordmark,
 } from '@/features/member/components/SakhiIllustrations';
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -92,200 +92,202 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-canvas">
       {/* Compact Prototype Banner */}
-      <div className="border-b border-amber-200/80 bg-amber-50/90 px-3 py-1.5 text-center text-[10.5px] font-medium text-amber-900 sm:text-[11px]">
-        <ShieldAlert className="mr-1 inline h-3 w-3 shrink-0 text-amber-700" aria-hidden="true" />
+      <div className="border-b border-saffron-200 bg-saffron-50 px-3 py-1.5 text-center text-[10.5px] font-semibold text-saffron-700 sm:text-[11px]">
+        <ShieldAlert className="mr-1 inline h-3 w-3 shrink-0 text-saffron-600" aria-hidden="true" />
         <span className="sm:hidden">{t('demo.bannerCompact')}</span>
         <span className="hidden sm:inline">{t('demo.banner')}</span>
       </div>
 
-      <div className="mx-auto flex min-h-[calc(100vh-29px)] w-full max-w-md flex-col bg-surface shadow-card sm:my-6 sm:min-h-0 sm:overflow-hidden sm:rounded-3xl sm:border sm:border-line">
-        {/* Top Mobile Bar */}
-        <div className="flex items-center justify-between px-4 pb-2 pt-4">
-          <Link
-            href="/"
-            aria-label={t('common.back', 'Back')}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-subtle text-ink-primary transition-colors hover:bg-brand-50 hover:text-brand-700"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Link>
+      <div className="relative mx-auto flex min-h-[calc(100vh-30px)] w-full max-w-md flex-col justify-between overflow-hidden bg-surface shadow-card sm:my-6 sm:min-h-0 sm:rounded-3xl sm:border sm:border-line">
+        {/* Top Ambient Mandala Wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 left-1/2 h-52 w-52 -translate-x-1/2 rounded-full bg-saffron-50/75 blur-2xl"
+        />
 
-          <span className="rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-800">
-            {t('member.portalLabel')}
-          </span>
-        </div>
+        <div className="relative z-10 flex flex-1 flex-col">
+          {/* Compact Mobile Navigation Row */}
+          <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
+            <Link
+              href="/"
+              aria-label={t('common.back', 'Back')}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-surface-subtle text-ink-primary transition-colors hover:bg-brand-50 hover:text-brand-700"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
 
-        {/* Centered Brand Emblem & Warm Rural Sunrise Header */}
-        <div className="px-5 pt-1 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-surface p-2 shadow-2xs">
-            <SakhiLogoMark className="h-10 w-10" variant="light" />
+            <span className="rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-700">
+              {t('member.portalLabel')}
+            </span>
           </div>
-          <p className="mt-2 text-[12px] font-bold uppercase tracking-wider text-brand-700">
-            {lang === 'te' ? 'సఖిసేతుకు స్వాగతం' : 'Welcome to'}
-          </p>
-          <h1 className="font-display text-[25px] font-extrabold leading-tight tracking-tight text-ink-primary">
-            {t('app.name', 'SakhiSetu')}
-          </h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-muted">{t('member.slogan')}</p>
 
-          <RuralSunriseIllustration className="mt-3 h-[92px] rounded-2xl border border-line" />
-        </div>
+          {/* Centered SakhiSetu Brand Lockup & Member Login Heading (Boards 1, 2, 3) */}
+          <div className="px-5 pt-2 text-center">
+            <SakhiWordmark size="md" subtitle={t('app.subtitle')} />
 
-        {/* Segmented Language Pill Toggle (>= 44px touch targets) */}
-        <div className="px-5 pt-4">
-          <div
-            role="group"
-            aria-label={t('member.languagePref')}
-            className="grid grid-cols-2 rounded-full border border-line bg-surface-subtle p-1"
-          >
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              className={cn(
-                'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
-                lang === 'en'
-                  ? 'bg-brand-700 text-white shadow-xs'
-                  : 'text-ink-secondary hover:text-brand-700',
-              )}
-            >
-              English
-            </button>
-            <button
-              type="button"
-              onClick={() => setLang('te')}
-              className={cn(
-                'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
-                lang === 'te'
-                  ? 'bg-brand-700 text-white shadow-xs'
-                  : 'text-ink-secondary hover:text-brand-700',
-              )}
-            >
-              తెలుగు
-            </button>
+            <h1 className="mt-3.5 font-display text-[22px] font-extrabold leading-tight tracking-tight text-ink-primary">
+              {lang === 'te' ? 'సభ్యుల లాగిన్' : 'Member Login'}
+            </h1>
+            <p className="mt-0.5 text-[12.5px] text-ink-muted">
+              {lang === 'te' ? 'మీ సంఘ ఖాతాలో సైన్ ఇన్ చేయండి' : 'Access your SHG member account'}
+            </p>
           </div>
-        </div>
 
-        {/* Sign-In Form */}
-        <div className="flex-1 px-5 pb-6 pt-4">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {serverError && (
-              <Alert variant="error" title="Sign in unsuccessful">
-                {serverError}
-              </Alert>
-            )}
-
-            <div>
-              <Label htmlFor="username" required>
-                {lang === 'te' ? 'వినియోగదారు పేరు' : 'Username'}
-              </Label>
-              <div className="relative mt-1">
-                <UserIcon
-                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="username"
-                  autoComplete="username"
-                  placeholder={lang === 'te' ? 'మీ వినియోగదారు పేరు' : 'Enter your username'}
-                  className="h-12 rounded-xl pl-10 text-[15px]"
-                  error={Boolean(errors.username)}
-                  {...register('username')}
-                />
-              </div>
-              <FieldError message={errors.username?.message} />
-            </div>
-
-            <div>
-              <Label htmlFor="password" required>
-                {lang === 'te' ? 'పాస్‌వర్డ్' : 'Password'}
-              </Label>
-              <div className="relative mt-1">
-                <Lock
-                  className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <PasswordInput
-                  id="password"
-                  autoComplete="current-password"
-                  placeholder={lang === 'te' ? 'మీ పాస్‌వర్డ్' : 'Enter your password'}
-                  className="h-12 rounded-xl pl-10 text-[15px]"
-                  error={Boolean(errors.password)}
-                  {...register('password')}
-                />
-              </div>
-              <FieldError message={errors.password?.message} />
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] text-ink-secondary">
-                <Checkbox
-                  checked={rememberUsername}
-                  onChange={(e) => setRememberUsername(e.target.checked)}
-                />
-                <span>{lang === 'te' ? 'గుర్తుంచుకోండి' : 'Remember me'}</span>
-              </label>
-
-              <Dialog>
-                <DialogTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline"
-                  >
-                    <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('member.forgotPassword')}
-                  </button>
-                </DialogTrigger>
-                <DialogContent
-                  title={t('member.forgotPassword')}
-                  description={
-                    lang === 'te'
-                      ? 'సంఘ ఖాతా పాస్‌వర్డ్ సహాయం'
-                      : 'Member password assistance'
-                  }
-                  className="max-w-sm"
-                >
-                  <div className="space-y-3 text-[13px] leading-relaxed text-ink-secondary">
-                    <p>
-                      {lang === 'te'
-                        ? 'మీరు మీ పాస్‌వర్డ్ మర్చిపోతే, భద్రతా కారణాల దృష్ట్యా దయచేసి మీ SHG అధ్యక్షురాలు, ఫీల్డ్ ఆఫీసర్ లేదా మండల నిర్వాహకుడిని సంప్రదించి పాస్‌వర్డ్ రీసెట్ చేయించుకోండి.'
-                        : 'For member account security, self-service SMS resets are disabled in this prototype. Please ask your assigned Field Officer, SHG Secretary, or District Admin to issue a password reset.'}
-                    </p>
-                    <div className="rounded-xl border border-brand-100 bg-brand-50 p-3 text-[12px] text-brand-800">
-                      {lang === 'te'
-                        ? 'గమనిక: మీ పాస్‌వర్డ్‌ను ఎవరితోనూ పంచుకోవద్దు.'
-                        : 'Security note: Never share your assigned password or verification codes.'}
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
-
-            <Button
-              type="submit"
-              size="lg"
-              className="min-h-[52px] w-full rounded-2xl bg-brand-700 text-[15px] font-bold shadow-card hover:bg-brand-600"
-              loading={isSubmitting}
+          {/* Segmented [English | తెలుగు] Toggle matching Boards 1 & 2 */}
+          <div className="px-5 pt-3.5">
+            <div
+              role="group"
+              aria-label={t('member.languagePref')}
+              className="mx-auto grid max-w-[260px] grid-cols-2 rounded-full border border-line bg-surface-subtle p-1"
             >
-              <Lock className="h-4 w-4" aria-hidden="true" />
-              {isSubmitting ? t('common.loading') : t('common.signIn', 'Sign In')}
-            </Button>
-          </form>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={cn(
+                  'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
+                  lang === 'en'
+                    ? 'bg-brand-700 text-white shadow-xs'
+                    : 'text-ink-secondary hover:text-brand-700',
+                )}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('te')}
+                className={cn(
+                  'min-h-[44px] rounded-full text-[13px] font-bold transition-all',
+                  lang === 'te'
+                    ? 'bg-brand-700 text-white shadow-xs'
+                    : 'text-ink-secondary hover:text-brand-700',
+                )}
+              >
+                తెలుగు
+              </button>
+            </div>
+          </div>
 
-          <div className="mt-5 rounded-2xl border border-brand-100 bg-brand-50/70 p-3.5 text-[12px] leading-relaxed text-ink-secondary">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+          {/* Sign-In Form (explicit POST method prevents pre-hydration credential query leakage) */}
+          <div className="flex-1 px-5 pb-4 pt-3.5">
+            <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+              {serverError && (
+                <Alert variant="error" title="Sign in unsuccessful">
+                  {serverError}
+                </Alert>
+              )}
+
               <div>
-                <p className="font-semibold text-ink-primary">
-                  {lang === 'te' ? 'డిపిడిపి గోప్యతా సూచన' : 'DPDP Privacy Notice'}
-                </p>
-                <p className="mt-0.5">
+                <Label htmlFor="username" required>
+                  {lang === 'te' ? 'వినియోగదారు పేరు' : 'Username'}
+                </Label>
+                <div className="relative mt-1">
+                  <UserIcon
+                    className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="username"
+                    autoComplete="username"
+                    placeholder={lang === 'te' ? 'మీ వినియోగదారు పేరు' : 'Enter your username'}
+                    className="h-12 rounded-xl border-line bg-surface-subtle/40 pl-10 text-[15px] focus:bg-surface"
+                    error={Boolean(errors.username)}
+                    {...register('username')}
+                  />
+                </div>
+                <FieldError message={errors.username?.message} />
+              </div>
+
+              <div>
+                <Label htmlFor="password" required>
+                  {lang === 'te' ? 'పాస్‌వర్డ్' : 'Password'}
+                </Label>
+                <div className="relative mt-1">
+                  <Lock
+                    className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <PasswordInput
+                    id="password"
+                    autoComplete="current-password"
+                    placeholder={lang === 'te' ? 'మీ పాస్‌వర్డ్' : 'Enter your password'}
+                    className="h-12 rounded-xl border-line bg-surface-subtle/40 pl-10 text-[15px] focus:bg-surface"
+                    error={Boolean(errors.password)}
+                    {...register('password')}
+                  />
+                </div>
+                <FieldError message={errors.password?.message} />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] text-ink-secondary">
+                  <Checkbox
+                    checked={rememberUsername}
+                    onChange={(e) => setRememberUsername(e.target.checked)}
+                  />
+                  <span>{lang === 'te' ? 'గుర్తుంచుకోండి' : 'Remember me'}</span>
+                </label>
+
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-[44px] items-center gap-1 text-[13px] font-semibold text-brand-700 hover:underline"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('member.forgotPassword')}
+                    </button>
+                  </DialogTrigger>
+                  <DialogContent
+                    title={t('member.forgotPassword')}
+                    description={
+                      lang === 'te'
+                        ? 'సంఘ ఖాతా పాస్‌వర్డ్ సహాయం'
+                        : 'Member password assistance'
+                    }
+                    className="max-w-sm"
+                  >
+                    <div className="space-y-3 text-[13px] leading-relaxed text-ink-secondary">
+                      <p>
+                        {lang === 'te'
+                          ? 'మీరు మీ పాస్‌వర్డ్ మర్చిపోతే, భద్రతా కారణాల దృష్ట్యా దయచేసి మీ SHG అధ్యక్షురాలు, ఫీల్డ్ ఆఫీసర్ లేదా మండల నిర్వాహకుడిని సంప్రదించి పాస్‌వర్డ్ రీసెట్ చేయించుకోండి.'
+                          : 'For member account security, self-service SMS resets are disabled in this prototype. Please ask your assigned Field Officer, SHG Secretary, or District Admin to issue a password reset.'}
+                      </p>
+                      <div className="rounded-xl border border-brand-100 bg-brand-50 p-3 text-[12px] text-brand-800">
+                        {lang === 'te'
+                          ? 'గమనిక: మీ పాస్‌వర్డ్‌ను ఎవరితోనూ పంచుకోవద్దు.'
+                          : 'Security note: Never share your assigned password or verification codes.'}
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+
+              <Button
+                type="submit"
+                size="lg"
+                className="min-h-[52px] w-full rounded-full bg-brand-700 text-[15px] font-bold shadow-card hover:bg-brand-600"
+                loading={isSubmitting}
+              >
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                {isSubmitting ? t('common.loading') : t('common.signIn', 'Sign In')}
+              </Button>
+            </form>
+
+            <div className="mt-4 rounded-2xl border border-brand-100 bg-brand-50/70 p-3 text-[11.5px] leading-relaxed text-ink-secondary">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+                <span>
                   {lang === 'te'
-                    ? 'ఈ వ్యవస్థలో అనుమతించబడిన SHG కార్యాచరణ డేటా మాత్రమే ప్రాసెస్ చేయబడుతుంది.'
-                    : 'Only authorized SHG operational data is processed in this system. Aadhaar biometrics and live banking APIs remain inactive.'}
-                </p>
+                    ? 'డిపిడిపి భద్రతా నియమాల ప్రకారం అనుమతించబడిన సంఘ సమాచారం మాత్రమే ప్రాసెస్ చేయబడుతుంది.'
+                    : 'DPDP privacy protected: Only authorized SHG operational data is processed.'}
+                </span>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Bottom Rural Village Horizon Wave matching Boards 1, 2, 3 Login Screens */}
+        <RuralSunriseIllustration className="h-[74px] sm:h-[82px]" />
       </div>
     </div>
   );

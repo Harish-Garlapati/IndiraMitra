@@ -121,16 +121,19 @@ export function ServicesSection({ data }: { data: MemberDashboardPayload }) {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="relative overflow-hidden rounded-2xl border border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] p-5 text-white shadow-elevated">
+    <div className="space-y-5">
+      {/* Clean Light Service Header matching 18-services.png */}
+      <div className="rounded-2xl border border-brand-100 bg-surface p-4 shadow-xs">
         <div
           aria-hidden="true"
-          className="mb-3 h-[2px] w-24 rounded-full bg-gradient-to-r from-[#D99A38] to-transparent"
+          className="mb-2.5 h-[3px] w-16 rounded-full bg-gradient-to-r from-[#075B46] to-[#D99A38]"
         />
-        <h1 className="font-display text-[21px] font-extrabold tracking-tight sm:text-[23px]">
+        <h1 className="font-display text-[20px] font-extrabold tracking-tight text-ink-primary sm:text-[23px]">
           {t('member.servicesTitle', 'Member Services & Directory')}
         </h1>
-        <p className="mt-1 text-[13px] leading-relaxed text-brand-100">{t('member.servicesDesc')}</p>
+        <p className="mt-0.5 text-[12.5px] leading-snug text-ink-secondary">
+          {t('member.servicesDesc')}
+        </p>
       </div>
 
       {/* 2-Column Tactile Service Cards (Single Active Language, Crisp Spacing) */}

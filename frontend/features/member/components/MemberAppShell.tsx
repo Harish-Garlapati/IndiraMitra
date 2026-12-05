@@ -19,7 +19,7 @@ import {
 import { useAuth, useI18n, useNotifications, useOnlineStatus } from '@/hooks';
 import { authService } from '@/services/auth.service';
 import { cn } from '@/lib/utils';
-import { SakhiLogoMark } from './SakhiIllustrations';
+import { SakhiLogoMark, SakhiWordmark } from './SakhiIllustrations';
 
 const SERVICE_SUBROUTES = new Set([
   '/member/services',
@@ -165,12 +165,13 @@ export function MemberAppShell({ children }: { children: React.ReactNode }) {
             ) : (
               <Link
                 href="/member"
-                className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl pr-1"
+                className="flex min-h-[44px] shrink-0 items-center rounded-xl pr-1"
               >
-                <SakhiLogoMark className="h-8 w-8" variant="light" />
-                <span className="font-display text-[17px] font-extrabold tracking-tight text-brand-700">
-                  {t('app.name', 'SakhiSetu')}
-                </span>
+                <SakhiWordmark
+                  size="sm"
+                  stacked={false}
+                  showSubtitle={false}
+                />
               </Link>
             )}
 
@@ -218,16 +219,16 @@ export function MemberAppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Accessible 44px+ Utility Controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Accessible 44px+ Utility Controls (uncluttered on mobile; offline alert always prominent) */}
+          <div className="flex shrink-0 items-center gap-2">
             <span
               role="status"
               aria-label={online ? t('common.online') : t('common.offline')}
               className={cn(
-                'inline-flex h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold',
+                'h-8 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold',
                 online
-                  ? 'border-brand-200 bg-brand-50 text-brand-700'
-                  : 'border-saffron-200 bg-saffron-50 text-saffron-700',
+                  ? 'hidden border-brand-200 bg-brand-50 text-brand-700 sm:inline-flex'
+                  : 'inline-flex border-saffron-200 bg-saffron-50 text-saffron-700',
               )}
             >
               {online ? (
@@ -235,9 +236,7 @@ export function MemberAppShell({ children }: { children: React.ReactNode }) {
               ) : (
                 <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              <span className={cn(!online ? 'inline' : 'hidden sm:inline')}>
-                {online ? t('common.online') : t('common.offline')}
-              </span>
+              <span>{online ? t('common.online') : t('common.offline')}</span>
             </span>
 
             <button

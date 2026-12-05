@@ -65,11 +65,11 @@ export function BusinessSection() {
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <CardTitle className="flex items-center gap-2 text-[16px]">
+                    <CardTitle className="flex items-center gap-2.5 text-[16px]">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-saffron-50 text-saffron-700">
                         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                       </div>
-                      <span className="truncate">{biz.businessName}</span>
+                      <span className="leading-snug">{biz.businessName}</span>
                     </CardTitle>
                     <CardDescription className="mt-1">
                       {biz.sector} • {biz.shg?.name}
@@ -79,22 +79,28 @@ export function BusinessSection() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-line bg-surface-subtle p-3.5 text-[12.5px]">
+                <div className="grid grid-cols-3 gap-2 rounded-2xl border border-line bg-surface-subtle p-3.5 text-[12px]">
                   <div>
-                    <span className="text-[11px] text-ink-muted">Revenue</span>
-                    <p className="mt-0.5 font-mono font-bold text-brand-800 tabular-nums">
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      {lang === 'te' ? 'ఆదాయం' : 'Revenue'}
+                    </span>
+                    <p className="mt-0.5 font-display text-[14px] font-extrabold text-brand-800 tabular-nums sm:text-[15px]">
                       {formatCurrencyINR(biz.pnlSummary?.revenue)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[11px] text-ink-muted">Expenses</span>
-                    <p className="mt-0.5 font-mono font-bold text-rose-700 tabular-nums">
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      {lang === 'te' ? 'ఖర్చులు' : 'Expenses'}
+                    </span>
+                    <p className="mt-0.5 font-display text-[14px] font-extrabold text-rose-700 tabular-nums sm:text-[15px]">
                       {formatCurrencyINR(biz.pnlSummary?.expenses)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[11px] text-ink-muted">Net Profit</span>
-                    <p className="mt-0.5 font-mono font-bold text-ink-primary tabular-nums">
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      {lang === 'te' ? 'నికర లాభం' : 'Net Profit'}
+                    </span>
+                    <p className="mt-0.5 font-display text-[14px] font-extrabold text-ink-primary tabular-nums sm:text-[15px]">
                       {formatCurrencyINR(biz.pnlSummary?.netProfit)}
                     </p>
                   </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, FileText, Info, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, FileText, Info, ShieldCheck, Sprout, Store } from 'lucide-react';
 import {
   useApplyScheme,
   useI18n,
@@ -70,9 +70,11 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
         </p>
       </div>
 
+      {/* Prototype Note */}
       <Alert variant="warning">
-        Scheme entries below are prototype catalogue references. Eligibility is not officially
-        verified unless confirmed by an authorized government department.
+        {lang === 'te'
+          ? 'ఇవి నమూనా పథకం వివరాలు మాత్రమే. అధికారిక శాఖ ఆమోదం తర్వాత మాత్రమే అర్హత నిర్ధారించబడుతుంది.'
+          : 'Scheme entries below are prototype catalogue references. Official eligibility is confirmed by the relevant department.'}
       </Alert>
 
       {/* Segmented Directory | Applications Tabs */}
@@ -128,28 +130,42 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {filteredSchemes.map((s) => {
+              {filteredSchemes.map((s, idx) => {
                 const alreadyApplied = appliedSchemeCodes.has(s.code);
+                const SchemeIcon = idx % 3 === 0 ? Sprout : idx % 3 === 1 ? Store : FileText;
+                const badgeTone =
+                  idx % 3 === 0
+                    ? 'bg-brand-50 text-brand-700 border-brand-200/70'
+                    : idx % 3 === 1
+                      ? 'bg-saffron-50 text-saffron-600 border-saffron-200/70'
+                      : 'bg-[#eef5fc] text-[#1e5b70] border-[#d3e4f4]';
                 return (
                   <Card key={s.id} className="rounded-2xl shadow-card">
                     <CardHeader className="pb-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <CardTitle className="flex items-center gap-2 text-[15px]">
-                            <FileText className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
-                            <span className="truncate">
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={cn(
+                            'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border',
+                            badgeTone,
+                          )}
+                        >
+                          <SchemeIcon className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <CardTitle className="font-display text-[15.5px] font-bold leading-snug text-ink-primary">
                               {lang === 'te' && s.nameTe ? s.nameTe : s.name}
-                            </span>
-                          </CardTitle>
-                          <CardDescription className="mt-0.5">
+                            </CardTitle>
+                            <StatusBadge status="DEMO" />
+                          </div>
+                          <CardDescription className="mt-0.5 truncate">
                             {s.department} • {s.code}
                           </CardDescription>
                         </div>
-                        <StatusBadge status="DEMO" />
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3 text-[13px]">
-                      <p className="text-ink-secondary">{s.benefitSummary}</p>
+                      <p className="leading-relaxed text-ink-secondary">{s.benefitSummary}</p>
 
                       {(s.eligibilityRules || []).length > 0 && (
                         <div className="rounded-xl border border-line bg-surface-subtle p-3">
@@ -175,15 +191,15 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Button
                           variant="outline"
-                          className="min-h-[44px] flex-1 rounded-xl"
+                          className="min-h-[44px] flex-1 rounded-full"
                           onClick={() => setSelectedScheme(s)}
                         >
                           <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                          {lang === 'te' ? 'వివరాలు' : 'Details'}
+                          {lang === 'te' ? 'వివరాలు' : 'View Details'}
                         </Button>
 
                         <Button
-                          className="min-h-[44px] flex-1 rounded-xl"
+                          className="min-h-[44px] flex-1 rounded-full bg-saffron-500 font-bold text-white hover:bg-saffron-600 disabled:border disabled:border-brand-200 disabled:bg-brand-50 disabled:text-brand-800 disabled:opacity-100"
                           loading={schemeApplyMut.isPending}
                           disabled={!online || !shg?.id || !member.id || alreadyApplied}
                           onClick={() =>
@@ -202,7 +218,7 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                               : 'Applied'
                             : lang === 'te'
                               ? 'అనుమతితో దరఖాస్తు'
-                              : 'Apply with Consent'}
+                              : 'Apply Now'}
                         </Button>
                       </div>
                     </CardContent>
@@ -268,7 +284,7 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
             <div className="space-y-4 text-[13px]">
               <div className="rounded-xl border border-brand-200/80 bg-brand-50/70 p-3.5 text-ink-primary">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-700">
-                  Benefit Summary
+                  {lang === 'te' ? 'ప్రయోజన సారాంశం' : 'Benefit Summary'}
                 </p>
                 <p className="mt-1 text-ink-secondary">{selectedScheme.benefitSummary}</p>
               </div>
@@ -276,7 +292,7 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
               {(selectedScheme.eligibilityRules || []).length > 0 && (
                 <div className="space-y-1.5 rounded-xl border border-line bg-surface-subtle p-3.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    Department Eligibility Criteria
+                    {lang === 'te' ? 'శాఖ అర్హత నియమాలు' : 'Department Eligibility Criteria'}
                   </p>
                   {(selectedScheme.eligibilityRules || []).map((r) => (
                     <div key={r.id} className="flex items-start gap-2 text-ink-secondary">
@@ -292,8 +308,9 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
               <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-3 text-[11.5px] text-ink-muted">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-700" />
                 <span>
-                  Applying shares your SHG membership summary under DPDP Act explicit consent with
-                  status tracking inside SakhiSetu.
+                  {lang === 'te'
+                    ? 'దరఖాస్తు చేయడం ద్వారా DPDP సమ్మతితో మీ సంఘ సభ్యత్వ సారాంశం భాగస్వామ్యం చేయబడుతుంది.'
+                    : 'Applying shares your SHG membership summary under DPDP Act explicit consent with status tracking inside SakhiSetu.'}
                 </span>
               </p>
 
@@ -301,14 +318,14 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-[44px] flex-1 rounded-xl"
+                  className="min-h-[44px] flex-1 rounded-full"
                   onClick={() => setSelectedScheme(null)}
                 >
-                  Close
+                  {lang === 'te' ? 'మూసివేయండి' : 'Close'}
                 </Button>
                 <Button
                   type="button"
-                  className="min-h-[44px] flex-1 rounded-xl"
+                  className="min-h-[44px] flex-1 rounded-full bg-brand-700 hover:bg-brand-600 disabled:border disabled:border-brand-200 disabled:bg-brand-50 disabled:text-brand-800 disabled:opacity-100"
                   loading={schemeApplyMut.isPending}
                   disabled={
                     !online ||
@@ -327,7 +344,13 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                     setSelectedScheme(null);
                   }}
                 >
-                  Apply with Consent
+                  {appliedSchemeCodes.has(selectedScheme.code)
+                    ? lang === 'te'
+                      ? 'దరఖాస్తు చేయబడింది'
+                      : 'Applied'
+                    : lang === 'te'
+                      ? 'అనుమతితో దరఖాస్తు'
+                      : 'Apply with Consent'}
                 </Button>
               </div>
             </div>

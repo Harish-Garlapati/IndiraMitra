@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   Banknote,
-  Building2,
   Calendar,
   ChevronRight,
   CreditCard,
@@ -13,6 +12,7 @@ import {
   Landmark,
   MapPin,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { useI18n, useLoans, useMemberPassbook } from '@/hooks';
 import { formatCurrencyINR, formatDateShort } from '@/lib/utils';
@@ -26,7 +26,7 @@ import {
   paiseToRupeesString,
 } from '../lib/member-metrics';
 import { usePwaInstall } from '../components/usePwaInstall';
-import { SavingsJarIllustration, ShgCommunityEmblem } from '../components/SakhiIllustrations';
+import { GoldCoinsSproutIllustration, ShgCommunityEmblem } from '../components/SakhiIllustrations';
 
 export function HomeSection({ data }: { data: MemberDashboardPayload }) {
   const { lang, t } = useI18n();
@@ -120,13 +120,13 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
       href: '/member/payments',
       label: t('member.payments', 'Payments'),
       icon: CreditCard,
-      tone: 'bg-[#eef5f9] text-[#1e5b70] border-[#d3e4ee]',
+      tone: 'bg-[#eef5fc] text-[#1e5b70] border-[#d3e4f4]',
     },
     {
       href: '/member/meetings',
       label: t('member.meetings', 'Meetings'),
       icon: Calendar,
-      tone: 'bg-[#f3efe6] text-ink-primary border-line',
+      tone: 'bg-[#fdeff2] text-[#a13651] border-[#f7d7df]',
     },
   ];
 
@@ -175,17 +175,22 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
 
         <Link
           href="/member/shg"
-          className="flex min-h-[46px] items-center justify-between gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-2 shadow-card transition-colors hover:border-brand-300"
+          className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-2 shadow-card transition-colors hover:border-brand-300"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-              <Building2 className="h-4 w-4" aria-hidden="true" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-saffron-50 text-saffron-600">
+              <Users className="h-4 w-4" aria-hidden="true" />
             </div>
-            <span className="truncate text-[13.5px] font-semibold text-ink-primary">
-              {shgDisplayName}
-            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[13.5px] font-bold text-ink-primary">{shgDisplayName}</p>
+              {shg?.groupCode && (
+                <p className="truncate font-mono text-[10.5px] text-ink-muted">
+                  {shg.groupCode} • {shg.village?.name || shg.ulb?.name || shg.district?.name || 'SHG'}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span className="hidden rounded-full bg-surface-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-muted sm:inline">
               {member.systemMemberCode}
             </span>
@@ -196,7 +201,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
 
       {/* 2. Signature Forest Vault Hero + Dual Monthly/Loan Summary Cards */}
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Hero Total Savings Vault */}
+        {/* Hero Total Savings Vault (matching 06-home.png) */}
         <Card className="relative overflow-hidden rounded-2xl border-brand-800/15 bg-gradient-to-br from-[#075B46] via-[#0A7358] to-[#10A981] text-white shadow-elevated lg:col-span-7">
           <div
             aria-hidden="true"
@@ -205,33 +210,41 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
           <CardContent className="space-y-4 p-5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11.5px] font-semibold uppercase tracking-wider text-brand-100">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-100">
                   {t('member.accumulatedSavings', 'Accumulated Savings')}
                 </p>
-                <p className="mt-0.5 text-[13px] font-medium text-white/90">
+                <p className="mt-0.5 text-[13px] font-semibold text-white/95">
                   {t('member.savingsOverview', 'My Total Savings')}
                 </p>
-                <p className="mt-1.5 font-display text-[34px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[38px]">
+                <p className="mt-1.5 font-display text-[33px] font-extrabold leading-none tracking-tight tabular-nums sm:text-[38px]">
                   {formatCurrencyINR(summary.totalSavings)}
                 </p>
+                <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-brand-50">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#7DE0B8]" aria-hidden="true" />
+                  <span>{t('member.verifiedBalance')}</span>
+                </div>
               </div>
-              <SavingsJarIllustration className="h-20 w-20 sm:h-24 sm:w-24" />
+              <GoldCoinsSproutIllustration className="h-20 w-20 sm:h-24 sm:w-24" />
             </div>
 
             <Link
               href="/member/savings"
-              className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/15 px-3.5 py-2 text-[12px] backdrop-blur-xs transition-colors hover:bg-white/20"
+              className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/15 px-3 py-2 text-[11.5px] transition-colors hover:bg-white/20"
             >
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-brand-100" aria-hidden="true" />
-                  <span className="text-brand-100">{t('member.verifiedBalance')}:</span>{' '}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="text-brand-100">
+                    {lang === 'te' ? 'ధృవీకరించినవి:' : 'Verified:'}
+                  </span>
                   <strong className="font-display font-bold text-white tabular-nums">
                     {formatCurrencyINR(paiseToRupeesString(savingsStats.verifiedAvailablePaise))}
                   </strong>
                 </span>
-                <span>
-                  <span className="text-brand-100">{t('member.pendingBalance')}:</span>{' '}
+                <span className="hidden h-3 w-px shrink-0 bg-white/25 sm:inline-block" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="text-brand-100">
+                    {lang === 'te' ? 'పెండింగ్:' : 'Pending:'}
+                  </span>
                   <strong className="font-display font-bold text-saffron-100 tabular-nums">
                     {formatCurrencyINR(paiseToRupeesString(savingsStats.pendingDepositsPaise))}
                   </strong>
@@ -367,14 +380,14 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
       {/* 4. Upcoming Meeting Banner Strip + SHG / Activity Grid */}
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
-          {/* Next Meeting Teaser */}
+          {/* Next Meeting Teaser (Board 3 Warm Highlight Strip) */}
           <Link
             href="/member/meetings"
-            className="flex min-h-[64px] items-center justify-between gap-3 rounded-2xl border border-[#c3ded0] bg-brand-50 px-4 py-3 shadow-2xs transition-colors hover:bg-brand-100/70"
+            className="flex min-h-[68px] items-center justify-between gap-3 rounded-2xl border border-saffron-200 bg-saffron-50/75 px-4 py-3 shadow-card transition-colors hover:bg-saffron-50"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-saffron-200 bg-surface text-saffron-600">
-                <Calendar className="h-4.5 w-4.5" aria-hidden="true" />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-saffron-200 bg-surface text-saffron-600 shadow-2xs">
+                <Calendar className="h-5 w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <p className="font-display text-[13.5px] font-bold text-ink-primary">
@@ -382,14 +395,14 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
                 </p>
                 <p className="truncate text-[12px] text-ink-secondary">
                   {nextMeeting
-                    ? `${nextMeeting.title} • ${formatDateShort(nextMeeting.scheduledAt)}`
+                    ? `${formatDateShort(nextMeeting.scheduledAt)} • ${nextMeeting.venue}`
                     : lang === 'te'
                       ? 'త్వరలో సమావేశ షెడ్యూల్ అప్‌డేట్ అవుతుంది'
                       : 'No upcoming scheduled meeting'}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-saffron-700" aria-hidden="true" />
           </Link>
 
           {/* Compact SHG Group Summary */}

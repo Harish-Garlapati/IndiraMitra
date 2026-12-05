@@ -107,9 +107,11 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
       .first();
     await firstTxButton.click();
     await expect(page.getByText('Transaction Receipt Details')).toBeVisible();
+    await page.getByRole('button', { name: /View & Download Receipt/i }).click();
+    await expect(page.getByText('Official Verification Receipt')).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).last().click();
 
-    // 2. Loans, Payments & Meetings -> Services tab stays highlighted & schedule modal works
+    // 2. Loans, Payments & Meetings -> Services tab stays highlighted & schedule + detail modals work
     for (const svcSub of ['/member/loans', '/member/payments', '/member/meetings']) {
       await page.goto(svcSub);
       await expect(bottomNav.getByRole('link', { name: 'Services' })).toHaveAttribute(
@@ -130,6 +132,10 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
       await scheduleBtn.click();
       await expect(page.getByText(/Paid History/i)).toBeVisible();
       await page.getByRole('button', { name: /Paid History/i }).click();
+      await page.getByRole('button', { name: 'Close dialog' }).click();
+
+      await page.getByRole('button', { name: /Loan Details/i }).first().click();
+      await expect(page.getByText('Loan Account Details')).toBeVisible();
       await page.getByRole('button', { name: 'Close dialog' }).click();
     }
 
@@ -172,8 +178,23 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-    // Logout flow
+    // Logout -> verify returns cleanly to login, then test interactive onboarding tour
     await page.getByRole('button', { name: /Sign out/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    // Onboarding -> Language Selection -> Login flow
+    await page.goto('/');
+    await page.getByRole('button', { name: /Get Started/i }).click();
+    await expect(page.getByText(/Manage Your SHG Finances Easily/i)).toBeVisible();
+    await page.getByRole('button', { name: /Next/i }).click();
+    await expect(page.getByText(/One App for Your SHG/i)).toBeVisible();
+    await page.getByRole('button', { name: /Next/i }).click();
+    await expect(page.getByText(/Grow Together/i)).toBeVisible();
+    await page.getByRole('button', { name: /Choose Language/i }).click();
+    await expect(page.getByText(/Choose Your Language/i)).toBeVisible();
+
+    // Logout flow verified earlier; check login screen reachable from Continue
+    await page.getByRole('button', { name: /Continue/i }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 });

@@ -185,7 +185,18 @@ export function SettingsSection() {
                 </p>
               </div>
             </div>
-            <StatusBadge status={online ? 'ACTIVE' : 'PENDING'} label={online ? 'Online' : 'Offline'} />
+            <StatusBadge
+              status={online ? 'ACTIVE' : 'PENDING'}
+              label={
+                online
+                  ? lang === 'te'
+                    ? 'ఆన్‌లైన్'
+                    : 'Online'
+                  : lang === 'te'
+                    ? 'ఆఫ్‌లైన్'
+                    : 'Offline'
+              }
+            />
           </div>
 
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
@@ -212,6 +223,24 @@ export function SettingsSection() {
                 {t('member.installApp')}
               </Button>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* About SakhiSetu Metadata Card (Screen 31 Extension) */}
+      <Card className="rounded-2xl shadow-card">
+        <CardContent className="space-y-2 p-4 text-[12.5px] sm:p-5">
+          <p className="font-display text-[14.5px] font-bold text-ink-primary">
+            {lang === 'te' ? 'సఖిసేతు గురించి' : 'About SakhiSetu'}
+          </p>
+          <p className="leading-relaxed text-ink-secondary">
+            {lang === 'te'
+              ? 'స్వయం సహాయక సంఘాల కోసం రూపొందించిన మొబైల్-మొదటి పొదుపు, రుణం మరియు సంఘ పాలన వేదిక.'
+              : 'Mobile-first SHG digital governance, verified savings passbook, and EMI repayment companion.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 font-mono text-[11px] text-ink-muted">
+            <span>Version 1.0 (PWA)</span>
+            <span>Prototype • DPDP Privacy Ready</span>
           </div>
         </CardContent>
       </Card>

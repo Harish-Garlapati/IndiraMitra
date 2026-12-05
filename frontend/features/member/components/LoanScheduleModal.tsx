@@ -21,7 +21,19 @@ import {
 
 type ScheduleFilter = 'ALL' | 'UPCOMING' | 'OVERDUE' | 'PAID';
 
-export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loanNumber: string }) {
+export function LoanScheduleModal({
+  loanId,
+  loanNumber,
+  sanctionedPrincipal,
+  outstandingPrincipal,
+  loanStatus,
+}: {
+  loanId: number;
+  loanNumber: string;
+  sanctionedPrincipal?: string;
+  outstandingPrincipal?: string;
+  loanStatus?: string;
+}) {
   const { lang, t } = useI18n();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ScheduleFilter>('ALL');
@@ -46,13 +58,20 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
   const upcomingCount = installments.filter(
     (i) => i.status === 'PENDING' || i.status === 'PARTIAL',
   ).length;
+  const nextPendingId = installments.find(
+    (i) => i.status === 'PENDING' || i.status === 'PARTIAL' || i.status === 'OVERDUE',
+  )?.id;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="min-h-[44px] rounded-xl px-3.5">
-          {t('member.emiSchedule', 'EMI Schedule & History')}
-        </Button>
+        <button
+          type="button"
+          className="inline-flex min-h-[44px] flex-1 items-center gap-2.5 px-1 py-1 text-left text-[13.5px] font-bold text-ink-primary transition-colors hover:text-brand-700"
+        >
+          <Calendar className="h-4 w-4 text-brand-700" aria-hidden="true" />
+          <span>{t('member.emiSchedule', 'EMI Schedule & History')}</span>
+        </button>
       </DialogTrigger>
       <DialogContent
         title={`${t('member.emiSchedule')} — ${loanNumber}`}
@@ -62,6 +81,33 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
           <LoadingState />
         ) : (
           <div className="space-y-4">
+            {/* Screen 14 Top Loan Summary Header matching Board 2 Mid-4 & Board 3 Bot-4 */}
+            {(sanctionedPrincipal || outstandingPrincipal) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface-subtle p-3.5 text-[12.5px]">
+                <div className="space-y-0.5">
+                  <p className="font-mono text-[11px] font-semibold text-ink-muted">
+                    {loanNumber}
+                  </p>
+                  {sanctionedPrincipal && (
+                    <p className="text-ink-secondary">
+                      {lang === 'te' ? 'మంజూరు:' : 'Sanctioned:'}{' '}
+                      <strong className="font-display text-ink-primary tabular-nums">
+                        {formatCurrencyINR(sanctionedPrincipal)}
+                      </strong>
+                    </p>
+                  )}
+                  {outstandingPrincipal && (
+                    <p className="text-ink-secondary">
+                      {lang === 'te' ? 'బాకీ అసలు:' : 'Outstanding:'}{' '}
+                      <strong className="font-display text-brand-700 tabular-nums">
+                        {formatCurrencyINR(outstandingPrincipal)}
+                      </strong>
+                    </p>
+                  )}
+                </div>
+                {loanStatus && <StatusBadge status={loanStatus} />}
+              </div>
+            )}
             {/* Schedule Tabs */}
             <div className="flex flex-wrap gap-1.5">
               {(
@@ -106,44 +152,54 @@ export function LoanScheduleModal({ loanId, loanNumber }: { loanId: number; loan
               <>
                 {/* Mobile Installment Cards */}
                 <div className="space-y-2.5 sm:hidden">
-                  {filtered.map((inst) => (
-                    <div
-                      key={inst.id}
-                      className={cn(
-                        'rounded-xl border p-3.5 text-[13px]',
-                        inst.status === 'OVERDUE'
-                          ? 'border-rose-200 bg-rose-50/50'
-                          : 'border-line bg-surface-subtle',
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-ink-primary">
-                          {inst.status === 'PAID' ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                          ) : inst.status === 'OVERDUE' ? (
-                            <AlertTriangle className="h-4 w-4 text-rose-700" aria-hidden="true" />
-                          ) : (
-                            <Clock className="h-4 w-4 text-amber-700" aria-hidden="true" />
-                          )}
-                          EMI #{inst.installmentNumber}
-                        </span>
-                        <StatusBadge status={inst.status} />
+                  {filtered.map((inst) => {
+                    const isNext = inst.id === nextPendingId;
+                    return (
+                      <div
+                        key={inst.id}
+                        className={cn(
+                          'rounded-2xl border p-3.5 text-[13px]',
+                          inst.status === 'OVERDUE'
+                            ? 'border-rose-200 bg-rose-50/60'
+                            : isNext
+                              ? 'border-saffron-200 bg-saffron-50/70'
+                              : 'border-line bg-surface-subtle',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-ink-primary">
+                            {inst.status === 'PAID' ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                            ) : inst.status === 'OVERDUE' ? (
+                              <AlertTriangle className="h-4 w-4 text-rose-700" aria-hidden="true" />
+                            ) : (
+                              <Clock className="h-4 w-4 text-amber-700" aria-hidden="true" />
+                            )}
+                            EMI #{inst.installmentNumber}
+                            {isNext && (
+                              <span className="rounded-full bg-saffron-100 px-2 py-0.5 font-sans text-[10px] font-bold text-saffron-700">
+                                {lang === 'te' ? 'తదుపరి' : 'Next'}
+                              </span>
+                            )}
+                          </span>
+                          <StatusBadge status={inst.status} />
+                        </div>
+                        <div className="mt-2 flex items-center justify-between text-[12px] text-ink-muted">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                            {formatDateShort(inst.dueDate)}
+                          </span>
+                          <span className="font-display text-[15px] font-extrabold text-ink-primary tabular-nums">
+                            {formatCurrencyINR(inst.totalDue)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex justify-between border-t border-line/60 pt-1.5 text-[11px] text-ink-muted tabular-nums">
+                          <span>Principal: {formatCurrencyINR(inst.principalDue)}</span>
+                          <span>Interest: {formatCurrencyINR(inst.interestDue)}</span>
+                        </div>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-[12px] text-ink-muted">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          {formatDateShort(inst.dueDate)}
-                        </span>
-                        <span className="font-display text-[15px] font-extrabold text-ink-primary tabular-nums">
-                          {formatCurrencyINR(inst.totalDue)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] text-ink-muted">
-                        Principal: {formatCurrencyINR(inst.principalDue)} • Interest:{' '}
-                        {formatCurrencyINR(inst.interestDue)}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Desktop Table */}
