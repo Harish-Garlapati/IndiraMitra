@@ -169,6 +169,7 @@ export function MemberAppShell({ children }: { children: React.ReactNode }) {
               >
                 <SakhiWordmark
                   size="sm"
+                  lang={lang}
                   stacked={false}
                   showSubtitle={false}
                 />
@@ -185,7 +186,7 @@ export function MemberAppShell({ children }: { children: React.ReactNode }) {
                     ? t('member.services', 'Services')
                     : isProfileDetail
                       ? t('member.profile', 'Profile')
-                      : t('app.name', 'SakhiSetu')}
+                      : t('app.name', 'IndiraMitra')}
                 </p>
               </div>
             )}

@@ -139,6 +139,7 @@ export default function HomePage() {
             <div className="flex flex-col items-center px-6 py-4 text-center">
               <SakhiWordmark
                 size="lg"
+                lang={lang}
                 subtitle={t('app.subtitle')}
               />
               <Button
@@ -185,6 +186,7 @@ export default function HomePage() {
             <div className="my-auto flex flex-col items-center py-3 text-center">
               <SakhiWordmark
                 size="lg"
+                lang={lang}
                 subtitle={t('app.subtitle')}
               />
 
@@ -380,7 +382,7 @@ export default function HomePage() {
                 <p className="mt-1 text-[13px] text-ink-muted">
                   {lang === 'te'
                     ? 'మీరు ఎంచుకున్న భాషలో మాత్రమే యాప్ చూపబడుతుంది.'
-                    : 'SakhiSetu displays the entire app in one active language at a time.'}
+                    : 'IndiraMitra displays the entire app in one active language at a time.'}
                 </p>
               </div>
 

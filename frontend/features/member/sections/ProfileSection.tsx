@@ -95,7 +95,7 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
     },
     {
       href: '/member/settings#about',
-      label: lang === 'te' ? 'సఖిసేతు గురించి' : 'About SakhiSetu',
+      label: lang === 'te' ? 'ఇందిరామిత్ర గురించి' : 'About IndiraMitra',
       desc:
         lang === 'te'
           ? 'వెర్షన్ 1.0 • స్వయం సహాయక సంఘాల డిజిటల్ పాస్‌బుక్'

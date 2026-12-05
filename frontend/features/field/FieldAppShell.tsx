@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth, useI18n, useOnlineStatus } from '@/hooks';
 import { cn } from '@/lib/utils';
+import { IndiraMitraLogoMark } from '@/features/member/components/SakhiIllustrations';
 
 const FIELD_TABS = [
   { href: '#overview', labelEn: 'Overview', labelTe: 'సమీక్ష', icon: Home },
@@ -61,12 +62,12 @@ export function FieldAppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line bg-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
           <Link href="/field" className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-600 text-[13px] font-bold text-white shadow-xs">
-              SS
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-800 to-brand-600 p-1.5 shadow-xs">
+              <IndiraMitraLogoMark className="h-7 w-7" variant="dark" />
             </div>
             <div className="min-w-0">
               <p className="truncate text-[15px] font-semibold leading-tight text-ink-primary">
-                {t('app.name', 'SakhiSetu')}
+                {t('app.name', 'IndiraMitra')}
               </p>
               <p className="truncate text-[11px] font-medium text-ink-muted">
                 {t('field.portalLabel', 'Field Officer App')}

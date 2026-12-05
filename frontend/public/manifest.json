@@ -1,7 +1,7 @@
 {
   "id": "/member",
-  "name": "SakhiSetu — SHG Member Mobile App",
-  "short_name": "SakhiSetu",
+  "name": "IndiraMitra — SHG Member Mobile App",
+  "short_name": "IndiraMitra",
   "description": "Mobile-first SHG Member digital banking passbook, loan schedule, group updates, and welfare services PWA prototype.",
   "start_url": "/member",
   "scope": "/",

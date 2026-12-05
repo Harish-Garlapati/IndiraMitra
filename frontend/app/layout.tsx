@@ -28,15 +28,15 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'SakhiSetu — SHG Digital Governance & Financial Management Platform',
+  title: 'IndiraMitra — SHG Digital Governance & Financial Management Platform',
   description:
     'Independent SHG digital governance, financial ledger, loan monitoring, and member mobile PWA prototype.',
   manifest: '/manifest.json',
-  applicationName: 'SakhiSetu',
+  applicationName: 'IndiraMitra',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'SakhiSetu',
+    title: 'IndiraMitra',
   },
   icons: {
     icon: [

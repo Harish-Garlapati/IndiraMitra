@@ -322,7 +322,7 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
                 <span>
                   {lang === 'te'
                     ? 'దరఖాస్తు చేయడం ద్వారా DPDP సమ్మతితో మీ సంఘ సభ్యత్వ సారాంశం భాగస్వామ్యం చేయబడుతుంది.'
-                    : 'Applying shares your SHG membership summary under DPDP Act explicit consent with status tracking inside SakhiSetu.'}
+                    : 'Applying shares your SHG membership summary under DPDP Act explicit consent with status tracking inside IndiraMitra.'}
                 </span>
               </p>
 

@@ -212,7 +212,7 @@ export function SettingsSection() {
                 <Smartphone className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-[14px] font-semibold text-ink-primary">SakhiSetu Mobile PWA</p>
+                <p className="text-[14px] font-semibold text-ink-primary">IndiraMitra Mobile PWA</p>
                 <p className="text-[12px] text-ink-muted">
                   {isStandalone
                     ? lang === 'te'
@@ -234,11 +234,11 @@ export function SettingsSection() {
         </CardContent>
       </Card>
 
-      {/* About SakhiSetu Metadata Card (Screen 31 Extension) */}
+      {/* About IndiraMitra Metadata Card (Screen 31 Extension) */}
       <Card id="about" className="scroll-mt-20 rounded-2xl shadow-card">
         <CardContent className="space-y-2 p-4 text-[12.5px] sm:p-5">
           <p className="font-display text-[14.5px] font-bold text-ink-primary">
-            {lang === 'te' ? 'సఖిసేతు గురించి' : 'About SakhiSetu'}
+            {lang === 'te' ? 'ఇందిరామిత్ర గురించి' : 'About IndiraMitra'}
           </p>
           <p className="leading-relaxed text-ink-secondary">
             {lang === 'te'

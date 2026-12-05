@@ -203,7 +203,7 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
     await page.fill('#username', 'member_kavitha');
     await page.fill('#password', 'SakhiDemo@2026!');
     await page.getByRole('button', { name: 'Sign In' }).click();
-    await expect(page.getByRole('alert').getByText(/Cannot connect to SakhiSetu API/i)).toBeVisible({
+    await expect(page.getByRole('alert').getByText(/Cannot connect to IndiraMitra API/i)).toBeVisible({
       timeout: 10000,
     });
     await page.getByRole('alert').getByRole('button', { name: /Retry/i }).click();

@@ -191,7 +191,7 @@ describe('API Client & Typed Domain Services', () => {
     await expect(apiFetch('/auth/login', { method: 'POST', body: '{}' })).rejects.toMatchObject({
       status: 0,
       code: 'SERVER_UNREACHABLE',
-      message: expect.stringContaining('Unable to reach SakhiSetu API'),
+      message: expect.stringContaining('Unable to reach IndiraMitra API'),
     });
   });
 

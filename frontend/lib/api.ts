@@ -124,7 +124,7 @@ async function performFetch(
     }
     throw new ApiError(
       0,
-      `Unable to reach SakhiSetu API (${baseUrl}). Ensure the backend server is running and try again.`,
+      `Unable to reach IndiraMitra API (${baseUrl}). Ensure the backend server is running and try again.`,
       { baseUrl },
       'SERVER_UNREACHABLE',
     );

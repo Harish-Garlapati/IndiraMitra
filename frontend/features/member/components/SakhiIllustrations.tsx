@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 export type SakhiLogoVariant = 'light' | 'dark' | 'mono' | 'light-bg' | 'dark-bg';
 
-export function SakhiLogoMark({
+export function IndiraMitraLogoMark({
   className,
   variant = 'light',
 }: {
@@ -14,7 +14,9 @@ export function SakhiLogoMark({
   const isMono = variant === 'mono';
 
   const forest = isDark ? '#FFFFFF' : isMono ? '#263B33' : '#075B46';
-  const emerald = isDark ? '#DCECE3' : isMono ? '#263B33' : '#10A981';
+  const forestInner = isDark ? '#DCECE3' : isMono ? '#3B5249' : '#0D7F61';
+  const emerald = isDark ? '#BCEAD5' : isMono ? '#496057' : '#10A981';
+  const emeraldInner = isDark ? '#FFFFFF' : isMono ? '#5E746C' : '#26C296';
   const saffron = isMono ? '#263B33' : '#D99A38';
   const saffronBright = isMono ? '#496057' : '#E8B968';
 
@@ -28,42 +30,43 @@ export function SakhiLogoMark({
       aria-hidden="true"
       className={cn('h-10 w-10 shrink-0', className)}
     >
-      {/* Setu Bridge Sun Halo & Keystone Figures */}
+      {/* Radiant Top Keystone & Companion Nodes ("Mitra") */}
+      <circle cx="32" cy="7.5" r="2.7" fill={saffronBright} />
+      <circle cx="15" cy="18.5" r="2.9" fill={forest} />
+      <circle cx="49" cy="18.5" r="2.9" fill={emerald} />
+      {/* Secondary Blooming Lotus Petals (Sculpted Depth) */}
+      <path d="M32 51C22 45 19 32 21 20C27 25 30 33 32 46Z" fill={forestInner} />
+      <path d="M32 51C42 45 45 32 43 20C37 25 34 33 32 46Z" fill={emeraldInner} />
+      {/* Outer Sheltering Lotus Petals */}
+      <path d="M32 53C16 51 9 39 10 25C19 27 26 35 32 49Z" fill={forest} />
+      <path d="M32 53C48 51 55 39 54 25C45 27 38 35 32 49Z" fill={emerald} />
+      {/* Center Golden Lotus Heart ("Indira") */}
+      <path d="M32 11C38.5 20.5 39 32 32 45C25 32 25.5 20.5 32 11Z" fill={saffron} />
       <path
-        d="M17 31C17 20.5 23.7 13 32 13C40.3 13 47 20.5 47 31"
+        d="M32 16C35 22 35.4 29.5 32 37C28.6 29.5 29 22 32 16Z"
+        fill={saffronBright}
+        fillOpacity="0.68"
+      />
+      {/* Uniting Golden Trust Bridge */}
+      <path
+        d="M19 49.5C24.5 55.5 39.5 55.5 45 49.5"
         stroke={saffron}
-        strokeWidth="4.4"
-        strokeLinecap="round"
-      />
-      <circle cx="32" cy="8.5" r="3.2" fill={saffronBright} />
-      <circle cx="21" cy="21" r="2.8" fill={saffron} />
-      <circle cx="43" cy="21" r="2.8" fill={saffron} />
-      <circle cx="32" cy="24.5" r="4.5" fill={forest} />
-      {/* Sakhi Lotus Leaves Cradling Community */}
-      <path
-        d="M10 34C10 47.5 20 55 32 55C23.5 48.5 18 40 16.5 29.5C13 30.2 10 31.8 10 34Z"
-        fill={forest}
-      />
-      <path
-        d="M54 34C54 47.5 44 55 32 55C40.5 48.5 46 40 47.5 29.5C51 30.2 54 31.8 54 34Z"
-        fill={emerald}
-      />
-      <path
-        d="M21.5 38.5C24.5 34.5 28.2 32.5 32 32.5C35.8 32.5 39.5 34.5 42.5 38.5"
-        stroke={saffron}
-        strokeWidth="3.2"
+        strokeWidth="3.3"
         strokeLinecap="round"
       />
     </svg>
   );
 }
 
-export function SakhiWordmark({
+export const SakhiLogoMark = IndiraMitraLogoMark;
+
+export function IndiraMitraWordmark({
   variant = 'light',
   size = 'md',
   showSubtitle = true,
   subtitle = 'SHG Digital Governance & Financial Ledger',
   stacked = true,
+  lang = 'en',
   className,
 }: {
   variant?: 'light' | 'dark' | 'mono';
@@ -71,11 +74,12 @@ export function SakhiWordmark({
   showSubtitle?: boolean;
   subtitle?: string;
   stacked?: boolean;
+  lang?: 'en' | 'te';
   className?: string;
 }) {
-  const sakhiColor =
+  const firstColor =
     variant === 'dark' ? 'text-white' : variant === 'mono' ? 'text-ink-primary' : 'text-brand-700';
-  const setuColor =
+  const secondColor =
     variant === 'dark'
       ? 'text-saffron-400'
       : variant === 'mono'
@@ -87,16 +91,19 @@ export function SakhiWordmark({
   const markSize =
     size === 'lg' ? 'h-14 w-14' : size === 'md' ? 'h-11 w-11' : 'h-8 w-8';
   const titleSize =
-    size === 'lg' ? 'text-[30px]' : size === 'md' ? 'text-[23px]' : 'text-[17px]';
+    size === 'lg' ? 'text-[28px]' : size === 'md' ? 'text-[22px]' : 'text-[16px]';
+
+  const firstWord = lang === 'te' ? 'ఇందిరా' : 'Indira';
+  const secondWord = lang === 'te' ? 'మిత్ర' : 'Mitra';
 
   if (!stacked) {
     return (
       <div className={cn('inline-flex items-center gap-2', className)}>
-        <SakhiLogoMark className={markSize} variant={variant} />
+        <IndiraMitraLogoMark className={markSize} variant={variant} />
         <div className="min-w-0 leading-none">
           <span className={cn('font-display font-extrabold tracking-tight', titleSize)}>
-            <span className={sakhiColor}>Sakhi</span>
-            <span className={setuColor}>Setu</span>
+            <span className={firstColor}>{firstWord}</span>
+            <span className={secondColor}>{secondWord}</span>
           </span>
           {showSubtitle && (
             <p className={cn('mt-0.5 truncate text-[10.5px] font-medium', subColor)}>{subtitle}</p>
@@ -108,10 +115,10 @@ export function SakhiWordmark({
 
   return (
     <div className={cn('flex flex-col items-center text-center', className)}>
-      <SakhiLogoMark className={markSize} variant={variant} />
+      <IndiraMitraLogoMark className={markSize} variant={variant} />
       <p className={cn('mt-1.5 font-display font-extrabold leading-none tracking-tight', titleSize)}>
-        <span className={sakhiColor}>Sakhi</span>
-        <span className={setuColor}>Setu</span>
+        <span className={firstColor}>{firstWord}</span>
+        <span className={secondColor}>{secondWord}</span>
       </p>
       {showSubtitle && (
         <p className={cn('mt-1.5 max-w-[260px] text-[12px] font-medium leading-snug', subColor)}>
@@ -121,6 +128,8 @@ export function SakhiWordmark({
     </div>
   );
 }
+
+export const SakhiWordmark = IndiraMitraWordmark;
 
 export function WelcomeCommunityIllustration({ className }: { className?: string }) {
   return (

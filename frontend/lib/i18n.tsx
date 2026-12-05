@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { LanguageCode } from '@contracts/shared-types';
 
 const TRANSLATIONS: Record<string, { en: string; te: string }> = {
-  'app.name': { en: 'SakhiSetu', te: 'సఖిసేతు' },
+  'app.name': { en: 'IndiraMitra', te: 'ఇందిరామిత్ర' },
   'app.subtitle': { en: 'SHG Digital Governance & Financial Ledger', te: 'స్వయం సహాయక సంఘాల డిజిటల్ వేదిక' },
   'demo.banner': {
     en: 'Independent Implementation Prototype — Synthetic Demo Dataset. Not an official Govt of Telangana / LokOS / SERP / MEPMA portal.',

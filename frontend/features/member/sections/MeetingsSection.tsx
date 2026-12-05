@@ -44,9 +44,9 @@ function downloadIcsEvent(m: MeetingItem) {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//SakhiSetu//SHG Member App//EN',
+    'PRODID:-//IndiraMitra//SHG Member App//EN',
     'BEGIN:VEVENT',
-    `UID:${m.meetingCode}@sakhisetu.local`,
+    `UID:${m.meetingCode}@indiramitra.local`,
     `DTSTAMP:${toIcsStamp(new Date())}`,
     `DTSTART:${toIcsStamp(start)}`,
     `DTEND:${toIcsStamp(end)}`,

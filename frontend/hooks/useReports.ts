@@ -34,7 +34,7 @@ export function useExportReportCsv() {
       const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      const filename = `sakhisetu-${type}-demo.csv`;
+      const filename = `indiramitra-${type}-demo.csv`;
       anchor.href = url;
       anchor.download = filename;
       anchor.click();

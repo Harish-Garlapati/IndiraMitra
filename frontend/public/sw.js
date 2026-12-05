@@ -1,7 +1,7 @@
-// SakhiSetu Service Worker — Safe App-Shell & Static Asset Caching
+// IndiraMitra Service Worker — Safe App-Shell & Static Asset Caching
 // STRICT SECURITY INVARIANT:
 // NEVER cache /api/* responses, authentication tokens, passwords, or private member financial PII.
-const CACHE_NAME = 'sakhisetu-shell-v3';
+const CACHE_NAME = 'indiramitra-shell-v1';
 const OFFLINE_FALLBACK = '/offline.html';
 const STATIC_ASSETS = [
   '/',

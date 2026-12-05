@@ -59,8 +59,8 @@ function formatLoginErrorMessage(err: unknown, lang: 'en' | 'te'): { message: st
         code: 'SERVER_UNREACHABLE',
         message:
           lang === 'te'
-            ? `SakhiSetu సర్వర్ (${apiBase}) అందుబాటులో లేదు. బ్యాకెండ్ API నడుస్తోందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.`
-            : `Cannot connect to SakhiSetu API (${apiBase}). Ensure the backend server is running and tap Retry.`,
+            ? `IndiraMitra సర్వర్ (${apiBase}) అందుబాటులో లేదు. బ్యాకెండ్ API నడుస్తోందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.`
+            : `Cannot connect to IndiraMitra API (${apiBase}). Ensure the backend server is running and tap Retry.`,
       };
     }
     return { code: err.code, message: err.message };
@@ -173,9 +173,9 @@ export default function LoginPage() {
             </span>
           </div>
 
-          {/* Centered SakhiSetu Brand Lockup & Member Login Heading (Boards 1, 2, 3) */}
+          {/* Centered Indira Mitra Brand Lockup & Member Login Heading */}
           <div className="px-5 pt-2 text-center">
-            <SakhiWordmark size="md" subtitle={t('app.subtitle')} />
+            <SakhiWordmark size="md" lang={lang} subtitle={t('app.subtitle')} />
 
             <h1 className="mt-3.5 font-display text-[22px] font-extrabold leading-tight tracking-tight text-ink-primary">
               {lang === 'te' ? 'సభ్యుల లాగిన్' : 'Member Login'}

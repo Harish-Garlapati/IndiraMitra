@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <rect width="128" height="128" rx="30" fill="#F7F5EF"/>
   <rect x="6" y="6" width="116" height="116" rx="25" fill="#FFFFFF" stroke="#E8DCD0" stroke-width="2.5"/>
-  <!-- Setu Bridge Sun Arch & Companion Dots -->
-  <path d="M34 62C34 41 47.4 26 64 26C80.6 26 94 41 94 62" stroke="#D99A38" stroke-width="8.5" stroke-linecap="round"/>
-  <circle cx="64" cy="17" r="6.2" fill="#E8B968"/>
-  <circle cx="42" cy="42" r="5.5" fill="#D99A38"/>
-  <circle cx="86" cy="42" r="5.5" fill="#D99A38"/>
-  <circle cx="64" cy="49" r="9" fill="#075B46"/>
-  <!-- Sakhi Lotus Leaves Cradling Community -->
-  <path d="M20 68C20 95 40 110 64 110C47 97 36 80 33 59C26 60.4 20 63.6 20 68Z" fill="#075B46"/>
-  <path d="M108 68C108 95 88 110 64 110C81 97 92 80 95 59C102 60.4 108 63.6 108 68Z" fill="#10A981"/>
-  <path d="M43 77C49 69 56.4 65 64 65C71.6 65 79 69 85 77" stroke="#D99A38" stroke-width="6.5" stroke-linecap="round"/>
+  <!-- Indira Mitra Lotus-Companion Emblem -->
+  <circle cx="64" cy="15" r="5.4" fill="#E8B968"/>
+  <circle cx="30" cy="37" r="5.8" fill="#075B46"/>
+  <circle cx="98" cy="37" r="5.8" fill="#10A981"/>
+  <path d="M64 102C44 90 38 64 42 40C54 50 60 66 64 92Z" fill="#0D7F61"/>
+  <path d="M64 102C84 90 90 64 86 40C74 50 68 66 64 92Z" fill="#26C296"/>
+  <path d="M64 106C32 102 18 78 20 50C38 54 52 70 64 98Z" fill="#075B46"/>
+  <path d="M64 106C96 102 110 78 108 50C90 54 76 70 64 98Z" fill="#10A981"/>
+  <path d="M64 22C77 41 78 64 64 90C50 64 51 41 64 22Z" fill="#D99A38"/>
+  <path d="M64 32C70 44 70.8 59 64 74C57.2 59 58 44 64 32Z" fill="#E8B968" fill-opacity="0.68"/>
+  <path d="M38 99C49 111 79 111 90 99" stroke="#D99A38" stroke-width="6.6" stroke-linecap="round"/>
 </svg>
