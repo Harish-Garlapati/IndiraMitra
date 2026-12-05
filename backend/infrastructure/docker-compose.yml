@@ -21,7 +21,7 @@ services:
 
   migrate:
     build:
-      context: .
+      context: ../..
       dockerfile: backend/Dockerfile
       target: builder
     container_name: sakhisetu-migrate
@@ -31,11 +31,11 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
-    command: ['sh', '-c', 'cd /app/backend && npx prisma migrate deploy']
+    command: ['sh', '-c', 'npx prisma migrate deploy']
 
   backend:
     build:
-      context: .
+      context: ../..
       dockerfile: backend/Dockerfile
       target: runner
     container_name: sakhisetu-backend
@@ -67,7 +67,7 @@ services:
 
   frontend:
     build:
-      context: .
+      context: ../..
       dockerfile: frontend/Dockerfile
     container_name: sakhisetu-frontend
     restart: unless-stopped
@@ -83,7 +83,7 @@ services:
 
   admin:
     build:
-      context: .
+      context: ../..
       dockerfile: admin/Dockerfile
     container_name: sakhisetu-admin
     restart: unless-stopped

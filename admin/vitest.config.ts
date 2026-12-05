@@ -10,6 +10,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, '.'),
       '@contracts': path.resolve(__dirname, '../backend/contracts'),
+      zod: path.resolve(__dirname, 'node_modules/zod'),
     },
   },
 });

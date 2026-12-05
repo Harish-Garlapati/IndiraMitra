@@ -12,15 +12,19 @@ NestJS Modular Monolith API (port `4000`), Prisma ORM schema/migrations/seeders,
 - `infrastructure/` — Nginx reverse proxy config and SQL hardening proposals
 - `docs/` — Architecture, DB design, ledger reconciliation, security, phase verification, and deployment runbooks
 
-## Scripts
+## Setup & Scripts
+
+Run from inside `backend/`:
 
 ```bash
-npm run dev        # NestJS watch server on http://localhost:4000
-npm run build      # Compiles NestJS & contracts to dist/
-npm run start:prod # Starts dist/src/main.js
-npm run typecheck  # TypeScript check across src, contracts, prisma, test
-npm run lint       # ESLint check
-npm test           # Jest unit suites
-npm run test:e2e   # Jest integration/E2E suites
-npm run db:generate
+cp .env.example .env         # Configure local DB & secrets (or run node scripts/init-env.mjs)
+npm install                  # Standalone dependency install (creates package-lock.json & node_modules)
+npm run db:generate          # Generate Prisma Client into backend/node_modules
+npm run dev                  # NestJS watch server on http://localhost:4000
+npm run build                # Compiles NestJS & contracts to dist/
+npm run start:prod           # Starts dist/src/main.js
+npm run typecheck            # TypeScript check across src, contracts, prisma, test
+npm run lint                 # ESLint check
+npm test                     # Jest unit suites
+npm run test:e2e             # Jest integration/E2E suites
 ```

@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const root = path.resolve(__dirname, '..', '..');
+const frontendDir = path.resolve(__dirname, '..');
+const backendDir = path.resolve(frontendDir, '..', 'backend');
 const isWin = process.platform === 'win32';
 const npmCmd = isWin ? 'npm.cmd' : 'npm';
 
@@ -42,13 +43,13 @@ function killTree(pid) {
 
 async function main() {
   const backendProc = spawn('node', ['dist/src/main.js'], {
-    cwd: path.join(root, 'backend'),
+    cwd: backendDir,
     stdio: 'pipe',
     env: process.env,
   });
 
-  const frontendProc = spawn(npmCmd, ['run', 'start', '--workspace=@sakhisetu/frontend'], {
-    cwd: root,
+  const frontendProc = spawn(npmCmd, ['run', 'start'], {
+    cwd: frontendDir,
     stdio: 'pipe',
     shell: isWin,
     env: process.env,
@@ -61,8 +62,8 @@ async function main() {
     console.log('Backend and Frontend servers ready. Launching Playwright Frontend UI tests...');
 
     exitCode = await new Promise((resolve) => {
-      const pw = spawn(npmCmd, ['run', 'test:e2e', '--workspace=@sakhisetu/frontend'], {
-        cwd: root,
+      const pw = spawn(npmCmd, ['run', 'test:e2e'], {
+        cwd: frontendDir,
         stdio: 'inherit',
         shell: isWin,
       });

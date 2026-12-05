@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const root = path.resolve(__dirname, '..', '..');
+const adminDir = path.resolve(__dirname, '..');
+const backendDir = path.resolve(adminDir, '..', 'backend');
 const isWin = process.platform === 'win32';
 const npmCmd = isWin ? 'npm.cmd' : 'npm';
 
@@ -42,13 +43,13 @@ function killTree(pid) {
 
 async function main() {
   const backendProc = spawn('node', ['dist/src/main.js'], {
-    cwd: path.join(root, 'backend'),
+    cwd: backendDir,
     stdio: 'pipe',
     env: process.env,
   });
 
-  const adminProc = spawn(npmCmd, ['run', 'start', '--workspace=@sakhisetu/admin'], {
-    cwd: root,
+  const adminProc = spawn(npmCmd, ['run', 'start'], {
+    cwd: adminDir,
     stdio: 'pipe',
     shell: isWin,
     env: process.env,
@@ -61,8 +62,8 @@ async function main() {
     console.log('Backend and Admin servers ready. Launching Playwright Admin UI tests...');
 
     exitCode = await new Promise((resolve) => {
-      const pw = spawn(npmCmd, ['run', 'test:e2e', '--workspace=@sakhisetu/admin'], {
-        cwd: root,
+      const pw = spawn(npmCmd, ['run', 'test:e2e'], {
+        cwd: adminDir,
         stdio: 'inherit',
         shell: isWin,
       });

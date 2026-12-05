@@ -31,7 +31,7 @@
 - Hardened webhook HMAC-SHA256 verification, Argon2id + refresh-token rotation, geography/RBAC scope isolation, idempotency keys, and reconciliation/migration verification
 - Transformed SHG Member Portal (`/member/*`) into a mobile-first PWA (`MemberAppShell`, bottom tab navigation, 8-item Services Hub, PWA icons/offline support)
 
-## Phase 10: Three-Folder Architecture Standardization (Completed)
-- Standardized repository root strictly to **three primary application directories**: `frontend/` (`@sakhisetu/frontend`, port `3000`), `backend/` (`@sakhisetu/backend`, port `4000`), and `admin/` (`@sakhisetu/admin`, port `3001`).
-- Moved canonical contracts (`shared-types`, `validation`, `config`) cleanly into `backend/contracts/`, operational scripts into `backend/scripts/`, infrastructure into `backend/infrastructure/`, and docs into `backend/docs/`, eliminating root-level `apps/`, `packages/`, `scripts/`, `infrastructure/`, and `docs/` directories.
-- Extracted Administrative Command Centre (`/admin/**`, `features/admin/**`) into an independent standalone Next.js 15 app inside `admin/` running on port `3001` with role-isolated sign-in and CORS configured cleanly for both `3000` and `3001`.
+## Phase 10: Three-Folder Architecture Standardization & Root Cleanup (Completed)
+- Standardized repository root strictly to **three independent application directories**: `frontend/` (`@sakhisetu/frontend`, port `3000`), `backend/` (`@sakhisetu/backend`, port `4000`), and `admin/` (`@sakhisetu/admin`, port `3001`), plus only `.git` and `.gitignore`.
+- Eliminated root npm workspaces, `package.json`, `package-lock.json`, root `node_modules/`, root `.env`/`.env.example`, `tsconfig.base.json`, `.prettierrc`, `docker-compose.yml`, `README.md`, `BUILD_PROGRESS.md`, and `KNOWN_LIMITATIONS.md`.
+- Configured standalone `package.json`, `package-lock.json`, `node_modules/`, `.env.example`, `.prettierrc`, Dockerfiles, and E2E runners inside each directory, with `docker-compose.yml` placed under `backend/infrastructure/` and project-wide documentation consolidated in `admin/docs/`.

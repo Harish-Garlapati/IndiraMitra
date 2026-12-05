@@ -37,7 +37,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ['.env', '../.env'],
+      envFilePath: ['.env'],
       validate: validateEnv,
     }),
     ThrottlerModule.forRootAsync({
