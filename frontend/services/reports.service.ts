@@ -7,8 +7,11 @@ export const reportsService = {
   getSummary: (params: { districtId?: string | number; mandalId?: string | number } = {}) =>
     apiFetch<ReportsSummaryResponse>(`/reports/summary${buildQuery(params)}`),
 
-  getMemberDashboard: (memberId?: number) =>
-    apiFetch<MemberDashboardPayload>(`/reports/member-dashboard${buildQuery({ memberId })}`),
+  getMemberDashboard: (memberId?: number, signal?: AbortSignal) =>
+    apiFetch<MemberDashboardPayload>(
+      `/reports/member-dashboard${buildQuery({ memberId })}`,
+      signal ? { signal } : undefined,
+    ),
 
   exportCsv: (type: ReportExportType = 'shg-performance') =>
     apiDownloadText(`/reports/export${buildQuery({ type })}`),

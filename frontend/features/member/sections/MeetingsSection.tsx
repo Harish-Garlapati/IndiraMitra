@@ -12,7 +12,7 @@ import {
   Users,
   Vote,
 } from 'lucide-react';
-import { useI18n, useMeetingDetail, useMeetings } from '@/hooks';
+import { useI18n, useMeetingDetail, useMeetings, useOnlineStatus } from '@/hooks';
 import { cn, formatDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,6 +68,7 @@ function downloadIcsEvent(m: MeetingItem) {
 
 export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
   const { lang, t } = useI18n();
+  const online = useOnlineStatus();
   const meetingsQuery = useMeetings(data.shg?.id, Boolean(data.shg?.id));
   const [tab, setTab] = useState<MeetingTab>('UPCOMING');
   const [hasChosenTab, setHasChosenTab] = useState(false);
@@ -156,8 +157,9 @@ export function MeetingsSection({ data }: { data: MemberDashboardPayload }) {
         <LoadingState />
       ) : meetingsQuery.isError ? (
         <ErrorState
+          isOffline={!online}
           message={(meetingsQuery.error as Error)?.message || 'Failed to load meetings'}
-          onRetry={() => meetingsQuery.refetch()}
+          onRetry={() => void meetingsQuery.refetch()}
         />
       ) : meetings.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">

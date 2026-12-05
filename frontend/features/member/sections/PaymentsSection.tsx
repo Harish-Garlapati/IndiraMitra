@@ -221,8 +221,9 @@ export function PaymentsSection({ data }: { data: MemberDashboardPayload }) {
         <LoadingState />
       ) : paymentsQuery.isError ? (
         <ErrorState
+          isOffline={!online}
           message={(paymentsQuery.error as Error)?.message || 'Failed to load payments'}
-          onRetry={() => paymentsQuery.refetch()}
+          onRetry={() => void paymentsQuery.refetch()}
         />
       ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">

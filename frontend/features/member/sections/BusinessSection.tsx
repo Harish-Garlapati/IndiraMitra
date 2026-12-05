@@ -2,16 +2,17 @@
 
 import React, { useMemo, useState } from 'react';
 import { Package, ShoppingBag } from 'lucide-react';
-import { useBusinesses, useI18n } from '@/hooks';
+import { useBusinesses, useI18n, useOnlineStatus } from '@/hooks';
 import { formatCurrencyINR } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { SearchInput } from '@/components/ui/form-controls';
-import { LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import { EmptyLedgerIllustration } from '../components/SakhiIllustrations';
 
 export function BusinessSection() {
   const { lang } = useI18n();
+  const online = useOnlineStatus();
   const businessesQuery = useBusinesses();
   const [search, setSearch] = useState('');
   const items = useMemo(() => businessesQuery.data || [], [businessesQuery.data]);
@@ -50,6 +51,12 @@ export function BusinessSection() {
 
       {businessesQuery.isLoading ? (
         <LoadingState />
+      ) : businessesQuery.isError ? (
+        <ErrorState
+          isOffline={!online}
+          message={(businessesQuery.error as Error)?.message || 'Failed to load business directory'}
+          onRetry={() => void businessesQuery.refetch()}
+        />
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">
           <EmptyLedgerIllustration />

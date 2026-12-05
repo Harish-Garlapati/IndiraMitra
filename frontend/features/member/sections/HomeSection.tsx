@@ -158,20 +158,21 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="shrink-0">
             <StatusBadge status={member.verificationStatus} />
-            {canInstall && (
-              <button
-                type="button"
-                onClick={() => void promptInstall()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 text-[12px] font-semibold text-brand-700 transition-colors hover:bg-brand-100"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                {t('member.installApp')}
-              </button>
-            )}
           </div>
         </div>
+
+        {canInstall && (
+          <button
+            type="button"
+            onClick={() => void promptInstall()}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-brand-200 bg-brand-50 px-3.5 py-2 text-[12.5px] font-semibold text-brand-700 transition-colors hover:bg-brand-100"
+          >
+            <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t('member.installApp')}</span>
+          </button>
+        )}
 
         <Link
           href="/member/shg"
@@ -429,7 +430,7 @@ export function HomeSection({ data }: { data: MemberDashboardPayload }) {
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <ShgCommunityEmblem className="h-11 w-11 shrink-0" />
                     <div className="min-w-0">
-                      <p className="truncate text-[14px] font-bold text-ink-primary">
+                      <p className="text-[14px] font-bold leading-snug text-ink-primary">
                         {shgDisplayName}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-secondary">

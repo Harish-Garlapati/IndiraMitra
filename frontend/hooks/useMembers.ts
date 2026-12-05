@@ -17,7 +17,7 @@ export function useMembers(params: MemberListParams = {}, enabled = true) {
 export function useMemberDetail(id: number | string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: queryKeys.members.detail(id),
-    queryFn: () => membersService.getById(id as number | string),
+    queryFn: ({ signal }) => membersService.getById(id as number | string, signal),
     staleTime: 30_000,
     enabled: Boolean(id) && enabled,
   });

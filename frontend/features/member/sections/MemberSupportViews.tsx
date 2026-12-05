@@ -21,13 +21,14 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
-import { LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import type { MemberDashboardPayload } from '@/services';
 import { usePwaInstall } from '../components/usePwaInstall';
 import { HelpSupportIllustration } from '../components/SakhiIllustrations';
 
 export function PrivacySection({ data }: { data: MemberDashboardPayload }) {
   const { lang, t } = useI18n();
+  const online = useOnlineStatus();
   const detailQuery = useMemberDetail(data.member.id);
   const consents = detailQuery.data?.consents || [];
 
@@ -70,6 +71,12 @@ export function PrivacySection({ data }: { data: MemberDashboardPayload }) {
         <CardContent className="space-y-2.5 text-[13px]">
           {detailQuery.isLoading ? (
             <LoadingState />
+          ) : detailQuery.isError && !detailQuery.data ? (
+            <ErrorState
+              isOffline={!online}
+              message={(detailQuery.error as Error)?.message || 'Failed to load consent records'}
+              onRetry={() => void detailQuery.refetch()}
+            />
           ) : consents.length === 0 ? (
             <p className="rounded-xl border border-line bg-surface-subtle p-3.5 text-ink-muted">
               {lang === 'te'
@@ -228,7 +235,7 @@ export function SettingsSection() {
       </Card>
 
       {/* About SakhiSetu Metadata Card (Screen 31 Extension) */}
-      <Card className="rounded-2xl shadow-card">
+      <Card id="about" className="scroll-mt-20 rounded-2xl shadow-card">
         <CardContent className="space-y-2 p-4 text-[12.5px] sm:p-5">
           <p className="font-display text-[14.5px] font-bold text-ink-primary">
             {lang === 'te' ? 'సఖిసేతు గురించి' : 'About SakhiSetu'}

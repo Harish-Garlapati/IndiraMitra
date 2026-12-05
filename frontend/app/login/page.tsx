@@ -10,13 +10,17 @@ import {
   ArrowLeft,
   HelpCircle,
   Lock,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   User as UserIcon,
+  WifiOff,
 } from 'lucide-react';
 import { loginSchema } from '@contracts/validation';
+import { ApiError, getApiBaseUrl, type ApiErrorCode } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/lib/i18n';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
@@ -29,11 +33,47 @@ import {
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+function formatLoginErrorMessage(err: unknown, lang: 'en' | 'te'): { message: string; code?: ApiErrorCode } {
+  if (err instanceof ApiError) {
+    if (err.code === 'OFFLINE') {
+      return {
+        code: 'OFFLINE',
+        message:
+          lang === 'te'
+            ? 'మీ ఫోన్ ఆఫ్‌లైన్‌లో ఉంది. దయచేసి ఇంటర్నెట్ ఆన్ చేసి మళ్లీ ప్రయత్నించండి.'
+            : 'You appear to be offline. Connect to mobile data or Wi-Fi and try again.',
+      };
+    }
+    if (err.code === 'TIMEOUT') {
+      return {
+        code: 'TIMEOUT',
+        message:
+          lang === 'te'
+            ? 'సర్వర్ స్పందించడానికి ఎక్కువ సమయం పడుతోంది. కొద్ది క్షణాల్లో మళ్లీ ప్రయత్నించండి.'
+            : 'Server request timed out. The API may still be starting up—please retry shortly.',
+      };
+    }
+    if (err.code === 'SERVER_UNREACHABLE') {
+      const apiBase = getApiBaseUrl();
+      return {
+        code: 'SERVER_UNREACHABLE',
+        message:
+          lang === 'te'
+            ? `SakhiSetu సర్వర్ (${apiBase}) అందుబాటులో లేదు. బ్యాకెండ్ API నడుస్తోందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.`
+            : `Cannot connect to SakhiSetu API (${apiBase}). Ensure the backend server is running and tap Retry.`,
+      };
+    }
+    return { code: err.code, message: err.message };
+  }
+  return { message: err instanceof Error ? err.message : 'Authentication failed' };
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { login, logout } = useAuth();
   const { lang, setLang, t } = useI18n();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const online = useOnlineStatus();
+  const [serverError, setServerError] = useState<{ message: string; code?: ApiErrorCode } | null>(null);
   const [rememberUsername, setRememberUsername] = useState(false);
 
   const {
@@ -58,6 +98,17 @@ export default function LoginPage() {
 
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
+    if (!online) {
+      setServerError({
+        code: 'OFFLINE',
+        message:
+          lang === 'te'
+            ? 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. సైన్ ఇన్ చేయడానికి ఇంటర్నెట్ కనెక్షన్ అవసరం.'
+            : 'You are currently offline. Internet connectivity is required to sign in.',
+      });
+      return;
+    }
+
     try {
       if (typeof window !== 'undefined') {
         if (rememberUsername) {
@@ -78,14 +129,15 @@ export default function LoginPage() {
         router.push('/member');
       } else {
         await logout();
-        setServerError(
-          lang === 'te'
-            ? 'ఈ మొబైల్ యాప్ కేవలం SHG సభ్యులు మరియు ఫీల్డ్ ఆఫీసర్లకు మాత్రమే.'
-            : 'This mobile app is for SHG Members and Field Officers only.',
-        );
+        setServerError({
+          message:
+            lang === 'te'
+              ? 'ఈ మొబైల్ యాప్ కేవలం SHG సభ్యులు మరియు ఫీల్డ్ ఆఫీసర్లకు మాత్రమే.'
+              : 'This mobile app is for SHG Members and Field Officers only.',
+        });
       }
     } catch (err: unknown) {
-      setServerError(err instanceof Error ? err.message : 'Authentication failed');
+      setServerError(formatLoginErrorMessage(err, lang));
     }
   };
 
@@ -170,9 +222,45 @@ export default function LoginPage() {
           {/* Sign-In Form (explicit POST method prevents pre-hydration credential query leakage) */}
           <div className="flex-1 px-5 pb-4 pt-3.5">
             <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
+              {!online && (
+                <Alert
+                  variant="warning"
+                  title={lang === 'te' ? 'ఆఫ్‌లైన్ స్థితి' : 'Offline Mode'}
+                >
+                  <div className="flex items-start gap-2">
+                    <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {lang === 'te'
+                        ? 'సైన్ ఇన్ చేయడానికి ఇంటర్నెట్ కనెక్షన్ అవసరం.'
+                        : 'Internet connectivity is needed to verify your account.'}
+                    </span>
+                  </div>
+                </Alert>
+              )}
+
               {serverError && (
-                <Alert variant="error" title="Sign in unsuccessful">
-                  {serverError}
+                <Alert
+                  variant="error"
+                  title={lang === 'te' ? 'సైన్ ఇన్ విఫలమైంది' : 'Sign in unsuccessful'}
+                >
+                  <div className="space-y-2.5">
+                    <p>{serverError.message}</p>
+                    {(serverError.code === 'OFFLINE' ||
+                      serverError.code === 'TIMEOUT' ||
+                      serverError.code === 'SERVER_UNREACHABLE') && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-[44px] rounded-xl border-rose-300 bg-white px-3.5 text-rose-900 hover:bg-rose-50"
+                        onClick={() => void handleSubmit(onSubmit)()}
+                        disabled={isSubmitting}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('common.retry', 'Retry')}
+                      </Button>
+                    )}
+                  </div>
                 </Alert>
               )}
 

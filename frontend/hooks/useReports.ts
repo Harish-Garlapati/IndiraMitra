@@ -20,7 +20,7 @@ export function useMemberDashboard(enabled = true) {
   const { user } = useAuth();
   return useQuery({
     queryKey: queryKeys.reports.memberDashboard(user?.username),
-    queryFn: () => reportsService.getMemberDashboard(),
+    queryFn: ({ signal }) => reportsService.getMemberDashboard(undefined, signal),
     staleTime: 15_000,
     enabled,
   });

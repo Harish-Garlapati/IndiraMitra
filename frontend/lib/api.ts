@@ -1,11 +1,21 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+export type ApiErrorCode = 'HTTP_ERROR' | 'OFFLINE' | 'TIMEOUT' | 'SERVER_UNREACHABLE';
 
 export class ApiError extends Error {
   status: number;
+  code: ApiErrorCode;
   details?: unknown;
-  constructor(status: number, message: string, details?: unknown) {
+  constructor(
+    status: number,
+    message: string,
+    details?: unknown,
+    code: ApiErrorCode = 'HTTP_ERROR',
+  ) {
     super(message);
     this.status = status;
+    this.code = code;
     this.details = details;
   }
 }
@@ -54,6 +64,78 @@ export function buildQuery(
   return qs ? `?${qs}` : '';
 }
 
+async function performFetch(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<Response> {
+  const baseUrl = getApiBaseUrl();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new ApiError(
+      0,
+      'Network offline. Check your mobile data or Wi-Fi connection and retry.',
+      { baseUrl },
+      'OFFLINE',
+    );
+  }
+
+  const controller = new AbortController();
+  const callerSignal = options.signal;
+  let timedOut = false;
+
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    if (timedOut) {
+      throw new ApiError(
+        0,
+        'Server request timed out. Please retry in a few seconds.',
+        { baseUrl },
+        'TIMEOUT',
+      );
+    }
+    if (callerSignal?.aborted) {
+      throw err;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ApiError(
+        0,
+        'Network offline. Check your mobile data or Wi-Fi connection and retry.',
+        { baseUrl },
+        'OFFLINE',
+      );
+    }
+    throw new ApiError(
+      0,
+      `Unable to reach SakhiSetu API (${baseUrl}). Ensure the backend server is running and try again.`,
+      { baseUrl },
+      'SERVER_UNREACHABLE',
+    );
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
+  }
+}
+
 async function tryRefreshTokens(): Promise<boolean> {
   if (inflightRefresh) return inflightRefresh;
 
@@ -62,7 +144,7 @@ async function tryRefreshTokens(): Promise<boolean> {
 
   inflightRefresh = (async () => {
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
+      const res = await performFetch(`${getApiBaseUrl()}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken: rt }),
@@ -100,7 +182,7 @@ async function rawAuthorizedFetch(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await performFetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
   });
@@ -122,7 +204,7 @@ async function rawAuthorizedFetch(
     } catch {
       // ignore json parse failure
     }
-    throw new ApiError(res.status, message, payload);
+    throw new ApiError(res.status, message, payload, 'HTTP_ERROR');
   }
 
   return res;
@@ -145,5 +227,13 @@ export async function apiDownloadText(path: string): Promise<string> {
 }
 
 export function getApiBaseUrl(): string {
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.hostname &&
+    window.location.hostname !== 'localhost' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(API_BASE)
+  ) {
+    return '/api/v1';
+  }
   return API_BASE;
 }

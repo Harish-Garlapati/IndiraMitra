@@ -182,4 +182,32 @@ describe('API Client & Typed Domain Services', () => {
     const direct = await apiDownloadText('/reports/export?type=loan-portfolio');
     expect(direct).toContain('id,name');
   });
+
+  it('classifies network connection failures cleanly as SERVER_UNREACHABLE', async () => {
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+
+    await expect(apiFetch('/auth/login', { method: 'POST', body: '{}' })).rejects.toMatchObject({
+      status: 0,
+      code: 'SERVER_UNREACHABLE',
+      message: expect.stringContaining('Unable to reach SakhiSetu API'),
+    });
+  });
+
+  it('classifies offline browser state immediately as OFFLINE before network fetch', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      await expect(apiFetch('/auth/login', { method: 'POST', body: '{}' })).rejects.toMatchObject({
+        status: 0,
+        code: 'OFFLINE',
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

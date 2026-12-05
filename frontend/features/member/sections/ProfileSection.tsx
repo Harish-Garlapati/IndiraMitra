@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
   Building2,
   ChevronRight,
   Download,
@@ -13,6 +14,7 @@ import {
   Lock,
   LogOut,
   Phone,
+  RefreshCw,
   Settings,
   ShieldCheck,
 } from 'lucide-react';
@@ -53,15 +55,24 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
   const bankAccounts = memberProfileQuery.data?.bankAccounts || [];
   const primaryBank = bankAccounts[0] || null;
   const consents = memberProfileQuery.data?.consents || [];
+  const profileLoading = memberProfileQuery.isLoading && !memberProfileQuery.data;
+  const profileError = memberProfileQuery.isError;
 
   const subLinks = [
     {
       href: '/member/privacy',
       label: t('member.privacy', 'Privacy & DPDP'),
-      desc:
-        lang === 'te'
-          ? `${consents.length} సమ్మతి రికార్డులు`
-          : `${consents.length} active DPDP consent record(s)`,
+      desc: profileLoading
+        ? lang === 'te'
+          ? 'సమ్మతి వివరాలు లోడ్ అవుతున్నాయి...'
+          : 'Loading consent records...'
+        : profileError && !memberProfileQuery.data
+          ? lang === 'te'
+            ? 'వివరాలు తెరవడానికి నొక్కండి'
+            : 'Tap to view & retry DPDP consent details'
+          : lang === 'te'
+            ? `${consents.length} సమ్మతి రికార్డులు`
+            : `${consents.length} active DPDP consent record(s)`,
       icon: Lock,
     },
     {
@@ -81,6 +92,15 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
           ? 'తరచుగా అడిగే ప్రశ్నలు & సహాయం'
           : 'Member FAQs & grievance escalation',
       icon: HelpCircle,
+    },
+    {
+      href: '/member/settings#about',
+      label: lang === 'te' ? 'సఖిసేతు గురించి' : 'About SakhiSetu',
+      desc:
+        lang === 'te'
+          ? 'వెర్షన్ 1.0 • స్వయం సహాయక సంఘాల డిజిటల్ పాస్‌బుక్'
+          : 'v1.0.0 • SHG Digital Governance & Passbook PWA',
+      icon: ShieldCheck,
     },
   ];
 
@@ -137,7 +157,16 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
                 <Landmark className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
                 <span className="leading-snug">{t('member.maskedBank')}</span>
               </span>
-              {primaryBank ? (
+              {profileLoading ? (
+                <div className="flex flex-col items-end gap-1.5" aria-label={t('common.loading')}>
+                  <div className="h-4 w-36 animate-pulse rounded bg-surface-muted" />
+                  <div className="h-3.5 w-24 animate-pulse rounded bg-brand-50" />
+                </div>
+              ) : profileError && !memberProfileQuery.data ? (
+                <span className="text-right text-[12px] font-semibold text-rose-700">
+                  {lang === 'te' ? 'లోడ్ కాలేదు' : 'Unavailable'}
+                </span>
+              ) : primaryBank ? (
                 <div className="max-w-[54%] shrink-0 text-right">
                   <p className="font-semibold leading-snug text-ink-primary">
                     {primaryBank.bankName}
@@ -156,20 +185,62 @@ export function ProfileSection({ data }: { data: MemberDashboardPayload }) {
                 <ShieldCheck className="h-4 w-4 shrink-0 text-brand-700" aria-hidden="true" />
                 <span className="leading-snug">{t('member.dpdpConsent')}</span>
               </span>
-              <StatusBadge
-                status={consents.length > 0 ? 'VERIFIED' : 'PENDING'}
-                className="shrink-0"
-                label={
-                  consents.length > 0
-                    ? lang === 'te'
-                      ? 'సమ్మతి ఉంది'
-                      : 'Consented'
-                    : lang === 'te'
-                      ? 'సమీక్ష'
-                      : 'Review'
-                }
-              />
+              {profileLoading ? (
+                <div className="h-6 w-20 animate-pulse rounded-full bg-brand-50" />
+              ) : profileError && !memberProfileQuery.data ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void memberProfileQuery.refetch()}
+                  className="min-h-[44px] rounded-xl border-rose-200 bg-white px-3 text-[12px] text-rose-800"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('common.retry', 'Retry')}
+                </Button>
+              ) : (
+                <StatusBadge
+                  status={consents.length > 0 ? 'VERIFIED' : 'PENDING'}
+                  className="shrink-0"
+                  label={
+                    consents.length > 0
+                      ? lang === 'te'
+                        ? 'సమ్మతి ఉంది'
+                        : 'Consented'
+                      : lang === 'te'
+                        ? 'సమీక్ష'
+                        : 'Review'
+                  }
+                />
+              )}
             </div>
+
+            {profileError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 bg-rose-50/70 px-4 py-2.5 text-[12px] text-rose-800"
+              >
+                <span className="inline-flex items-center gap-1.5 font-medium">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-700" aria-hidden="true" />
+                  {!online
+                    ? lang === 'te'
+                      ? 'ఆఫ్‌లైన్: బ్యాంక్ & సమ్మతి వివరాలు నవీకరించబడలేదు.'
+                      : 'Offline: Bank and consent details could not be refreshed.'
+                    : (memberProfileQuery.error as Error)?.message ||
+                      (lang === 'te'
+                        ? 'ప్రొఫైల్ వివరాలు లోడ్ కాలేదు.'
+                        : 'Failed to load bank and DPDP details.')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void memberProfileQuery.refetch()}
+                  className="inline-flex min-h-[44px] items-center gap-1 font-bold text-rose-900 underline"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('common.retry', 'Retry')}
+                </button>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

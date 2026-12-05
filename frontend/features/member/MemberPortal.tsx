@@ -2,8 +2,8 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { useMemberDashboard } from '@/hooks';
-import { ErrorState, LoadingState } from '@/components/ui/states';
+import { useMemberDashboard, useOnlineStatus } from '@/hooks';
+import { ErrorState, LoadingState, SectionSkeleton } from '@/components/ui/states';
 import type { MemberDashboardPayload } from '@/services';
 
 export type MemberSection =
@@ -37,7 +37,7 @@ const HelpSection = dynamic(
   { ssr: false },
 );
 
-const loading = () => <LoadingState />;
+const loading = () => <SectionSkeleton />;
 
 const HomeSection = dynamic(
   () => import('./sections/HomeSection').then((m) => m.HomeSection),
@@ -130,14 +130,16 @@ function renderMemberSection(section: MemberSection, data: MemberDashboardPayloa
 }
 
 export function MemberPortal({ section }: { section: MemberSection }) {
+  const online = useOnlineStatus();
   const dashQuery = useMemberDashboard();
 
   if (dashQuery.isLoading) return <LoadingState />;
   if (dashQuery.isError || !dashQuery.data) {
     return (
       <ErrorState
+        isOffline={!online}
         message={(dashQuery.error as Error)?.message || 'Failed to load member portal'}
-        onRetry={() => dashQuery.refetch()}
+        onRetry={() => void dashQuery.refetch()}
       />
     );
   }

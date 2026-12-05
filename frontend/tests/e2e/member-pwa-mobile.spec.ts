@@ -150,11 +150,15 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
       await page.getByRole('button', { name: 'Close dialog' }).click();
     }
 
-    // 3. Profile -> masked fields + Telugu switch + session persistence
+    // 3. Profile -> never flashes false PENDING/Review on error, shows Retry & recovers cleanly
+    await page.route('**/api/v1/members/*', (route) => route.abort('failed'), { times: 2 });
     await bottomNav.getByRole('link', { name: 'Profile' }).click();
     await expect(page).toHaveURL(/\/member\/profile/);
-    await expect(page.getByText(/X+/).first()).toBeVisible();
     await expect(page.getByText('DPDP Privacy Consents', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Retry/i }).first()).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: /Retry/i }).first().click();
+    await expect(page.getByText(/X+/).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Consented', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'తెలుగు', exact: true }).click();
     await expect(bottomNav.getByRole('link', { name: 'పొదుపు' })).toBeVisible();
@@ -189,7 +193,23 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
     await context.setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-    // Logout -> verify returns cleanly to login, then test interactive onboarding tour
+    // Logout -> verify returns cleanly to login, test unreachable API retry & onboarding flow
+    await page.getByRole('button', { name: /Sign out/i }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.route('**/api/v1/auth/login', (route) => route.abort('connectionrefused'), {
+      times: 1,
+    });
+    await page.fill('#username', 'member_kavitha');
+    await page.fill('#password', 'SakhiDemo@2026!');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+    await expect(page.getByRole('alert').getByText(/Cannot connect to SakhiSetu API/i)).toBeVisible({
+      timeout: 10000,
+    });
+    await page.getByRole('alert').getByRole('button', { name: /Retry/i }).click();
+    await expect(page).toHaveURL(/\/member/, { timeout: 15000 });
+    await page.getByRole('link', { name: 'Profile' }).first().click();
+    await expect(page).toHaveURL(/\/member\/profile/);
     await page.getByRole('button', { name: /Sign out/i }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -204,7 +224,6 @@ test.describe('Member PWA Mobile-First Transformation Suite', () => {
     await page.getByRole('button', { name: /Choose Language/i }).click();
     await expect(page.getByText(/Choose Your Language/i)).toBeVisible();
 
-    // Logout flow verified earlier; check login screen reachable from Continue
     await page.getByRole('button', { name: /Continue/i }).click();
     await expect(page).toHaveURL(/\/login/);
   });

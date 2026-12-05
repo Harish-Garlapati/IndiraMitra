@@ -103,7 +103,7 @@ export function useEnrollTraining() {
 export function useGrievances(status?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.grievances.list(status),
-    queryFn: () => grievancesService.list(status),
+    queryFn: ({ signal }) => grievancesService.list(status, signal),
     staleTime: 20_000,
     enabled,
   });

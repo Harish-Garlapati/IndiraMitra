@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import type { MemberDashboardPayload, TrainingCourseItem } from '@/services';
 import { EmptyLedgerIllustration } from '../components/SakhiIllustrations';
 
@@ -83,6 +83,12 @@ export function TrainingSection({ data }: { data: MemberDashboardPayload }) {
       {tab === 'COURSES' ? (
         coursesQuery.isLoading ? (
           <LoadingState />
+        ) : coursesQuery.isError ? (
+          <ErrorState
+            isOffline={!online}
+            message={(coursesQuery.error as Error)?.message || 'Failed to load training courses'}
+            onRetry={() => void coursesQuery.refetch()}
+          />
         ) : (
           <div className="grid gap-3.5 md:grid-cols-2">
             {(coursesQuery.data || []).map((c, idx) => {

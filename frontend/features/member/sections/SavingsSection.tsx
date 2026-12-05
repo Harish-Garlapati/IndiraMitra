@@ -190,12 +190,13 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
     URL.revokeObjectURL(url);
   };
 
-  if (passbookQuery.isLoading) return <LoadingState />;
-  if (passbookQuery.isError) {
+  if (passbookQuery.isLoading && !passbookQuery.data) return <LoadingState />;
+  if (passbookQuery.isError && !passbookQuery.data) {
     return (
       <ErrorState
+        isOffline={!online}
         message={(passbookQuery.error as Error)?.message || 'Unable to load savings passbook'}
-        onRetry={() => passbookQuery.refetch()}
+        onRetry={() => void passbookQuery.refetch()}
       />
     );
   }
@@ -466,9 +467,9 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
         </>
       )}
 
-      {/* Filter Pills (>= 44px touch height) */}
+      {/* Filter Pills (>= 44px touch height, balanced mobile wrapping) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Savings filters">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" role="group" aria-label="Savings filters">
           {(
             [
               { id: 'ALL', label: lang === 'te' ? 'అన్నీ' : 'All', count: transactions.length },
@@ -494,7 +495,7 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
               type="button"
               onClick={() => setFilter(pill.id)}
               className={cn(
-                'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-[12.5px] font-semibold transition-colors',
+                'inline-flex min-h-[44px] items-center justify-between gap-1.5 rounded-full border px-4 text-[12.5px] font-semibold transition-colors sm:justify-start',
                 filter === pill.id
                   ? 'border-brand-700 bg-brand-700 text-white'
                   : 'border-line bg-surface text-ink-secondary hover:bg-surface-subtle',
@@ -560,7 +561,9 @@ export function SavingsSection({ data }: { data: MemberDashboardPayload }) {
                         {formatTxLabel(tx, lang)}
                       </p>
                       <p className="truncate font-mono text-[11px] text-ink-muted">
-                        {formatDateShort(tx.transactionDate)} • {tx.paymentMethod} •{' '}
+                        {formatDateShort(tx.transactionDate)} • {tx.paymentMethod}
+                      </p>
+                      <p className="truncate font-mono text-[10.5px] text-ink-muted/85">
                         {tx.transactionNumber}
                       </p>
                     </div>

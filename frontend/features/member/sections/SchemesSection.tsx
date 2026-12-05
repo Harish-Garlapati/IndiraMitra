@@ -16,7 +16,7 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { SearchInput } from '@/components/ui/form-controls';
-import { EmptyState, LoadingState } from '@/components/ui/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import type { MemberDashboardPayload, SchemeItem } from '@/services';
 import { EmptyLedgerIllustration } from '../components/SakhiIllustrations';
 
@@ -123,6 +123,12 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
 
           {schemesQuery.isLoading ? (
             <LoadingState />
+          ) : schemesQuery.isError ? (
+            <ErrorState
+              isOffline={!online}
+              message={(schemesQuery.error as Error)?.message || 'Failed to load schemes catalogue'}
+              onRetry={() => void schemesQuery.refetch()}
+            />
           ) : filteredSchemes.length === 0 ? (
             <EmptyState
               title="No schemes listed"
@@ -232,6 +238,12 @@ export function SchemesSection({ data }: { data: MemberDashboardPayload }) {
         <div className="space-y-3">
           {appsQuery.isLoading ? (
             <LoadingState />
+          ) : appsQuery.isError && !appsQuery.data ? (
+            <ErrorState
+              isOffline={!online}
+              message={(appsQuery.error as Error)?.message || 'Failed to load scheme applications'}
+              onRetry={() => void appsQuery.refetch()}
+            />
           ) : myApplications.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">
               <EmptyLedgerIllustration />

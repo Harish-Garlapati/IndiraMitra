@@ -21,7 +21,7 @@ export function useShgSavingsLedger(shgId: number, enabled = true) {
 export function useMemberPassbook(memberId?: number, enabled = true) {
   return useQuery({
     queryKey: queryKeys.savings.passbook(memberId),
-    queryFn: () => savingsService.getMemberPassbook(memberId as number),
+    queryFn: ({ signal }) => savingsService.getMemberPassbook(memberId as number, signal),
     staleTime: 15_000,
     enabled: Boolean(memberId) && enabled,
   });

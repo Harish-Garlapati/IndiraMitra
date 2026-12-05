@@ -54,7 +54,7 @@ export function GrievancesSection({ data }: { data: MemberDashboardPayload }) {
             </p>
           </div>
 
-          {online && (
+          {online ? (
             <GrievanceModal
               shgId={data.shg?.id}
               memberId={data.member.id}
@@ -62,6 +62,12 @@ export function GrievancesSection({ data }: { data: MemberDashboardPayload }) {
               loading={grievanceMut.isPending}
               triggerClassName="w-full min-h-[48px]"
             />
+          ) : (
+            <div className="rounded-xl border border-saffron-200 bg-saffron-50/80 px-3.5 py-2.5 text-[12px] font-medium text-saffron-800">
+              {lang === 'te'
+                ? 'ఆఫ్‌లైన్ మోడ్: కొత్త ఫిర్యాదు నమోదు చేయడానికి ఇంటర్నెట్ కనెక్షన్ అవసరం.'
+                : 'Offline mode: viewing cached grievances. Internet is required to file a new grievance.'}
+            </div>
           )}
         </CardContent>
       </Card>
@@ -101,8 +107,9 @@ export function GrievancesSection({ data }: { data: MemberDashboardPayload }) {
         <LoadingState />
       ) : grievancesQuery.isError ? (
         <ErrorState
+          isOffline={!online}
           message={(grievancesQuery.error as Error)?.message || 'Failed to load grievances'}
-          onRetry={() => grievancesQuery.refetch()}
+          onRetry={() => void grievancesQuery.refetch()}
         />
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">

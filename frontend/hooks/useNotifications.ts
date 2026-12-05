@@ -7,7 +7,7 @@ import { queryKeys } from './query-keys';
 export function useNotifications(enabled = true) {
   return useQuery({
     queryKey: queryKeys.notifications.all,
-    queryFn: () => notificationsService.list(),
+    queryFn: ({ signal }) => notificationsService.list(signal),
     staleTime: 15_000,
     enabled,
   });

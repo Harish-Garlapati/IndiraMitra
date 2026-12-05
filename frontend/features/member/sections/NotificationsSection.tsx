@@ -7,7 +7,7 @@ import { cn, formatDateShort } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
-import { LoadingState } from '@/components/ui/states';
+import { ErrorState, LoadingState } from '@/components/ui/states';
 import type { MemberDashboardPayload } from '@/services';
 import { EmptyLedgerIllustration } from '../components/SakhiIllustrations';
 
@@ -103,6 +103,12 @@ export function NotificationsSection({ data }: { data: MemberDashboardPayload })
 
       {notifQuery.isLoading ? (
         <LoadingState />
+      ) : notifQuery.isError && !notifQuery.data ? (
+        <ErrorState
+          isOffline={!online}
+          message={(notifQuery.error as Error)?.message || 'Failed to load notifications'}
+          onRetry={() => void notifQuery.refetch()}
+        />
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-10 text-center">
           <EmptyLedgerIllustration />

@@ -13,7 +13,8 @@ export const membersService = {
   list: (params: MemberListParams = {}) =>
     apiFetch<PaginatedResult<MemberListItem>>(`/members${buildQuery({ ...params })}`),
 
-  getById: (id: number | string) => apiFetch<MemberDetail>(`/members/${id}`),
+  getById: (id: number | string, signal?: AbortSignal) =>
+    apiFetch<MemberDetail>(`/members/${id}`, signal ? { signal } : undefined),
 
   create: (payload: CreateMemberDto) =>
     apiFetch<MemberListItem>('/members', {

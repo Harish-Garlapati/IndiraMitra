@@ -13,8 +13,11 @@ export const savingsService = {
 
   getShgLedger: (shgId: number) => apiFetch<ShgLedgerResponse>(`/savings/ledger/${shgId}`),
 
-  getMemberPassbook: (memberId: number) =>
-    apiFetch<MemberPassbookResponse>(`/savings/member/${memberId}`),
+  getMemberPassbook: (memberId: number, signal?: AbortSignal) =>
+    apiFetch<MemberPassbookResponse>(
+      `/savings/member/${memberId}`,
+      signal ? { signal } : undefined,
+    ),
 
   recordCollection: (payload: SavingsCollectionDto) =>
     apiFetch<{ transaction: unknown; receipt: unknown; memberBalanceAfter: string }>(

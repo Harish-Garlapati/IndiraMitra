@@ -160,8 +160,9 @@ export function LoansSection({ data }: { data: MemberDashboardPayload }) {
         <LoadingState />
       ) : loansQuery.isError ? (
         <ErrorState
+          isOffline={!online}
           message={(loansQuery.error as Error)?.message || 'Failed to load loans'}
-          onRetry={() => loansQuery.refetch()}
+          onRetry={() => void loansQuery.refetch()}
         />
       ) : tab === 'LOANS' ? (
         <div className="space-y-4">

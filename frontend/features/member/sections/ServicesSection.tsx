@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import {
+  AlertCircle,
   Award,
   Bell,
   Calendar,
@@ -13,10 +14,11 @@ import {
   Landmark,
   Lock,
   MessageSquareWarning,
+  RefreshCw,
   Settings,
   ShoppingBag,
 } from 'lucide-react';
-import { useI18n, useNotifications } from '@/hooks';
+import { useI18n, useNotifications, useOnlineStatus } from '@/hooks';
 import type { MemberDashboardPayload } from '@/services';
 
 interface ServiceTile {
@@ -31,6 +33,7 @@ interface ServiceTile {
 
 export function ServicesSection({ data }: { data: MemberDashboardPayload }) {
   const { lang, t } = useI18n();
+  const online = useOnlineStatus();
   const notifQuery = useNotifications();
   const unreadNotifs = notifQuery.data?.unreadCount ?? 0;
 
@@ -135,6 +138,32 @@ export function ServicesSection({ data }: { data: MemberDashboardPayload }) {
           {t('member.servicesDesc')}
         </p>
       </div>
+
+      {notifQuery.isError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50/75 px-4 py-2.5 text-[12px] text-rose-800"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+            {!online
+              ? lang === 'te'
+                ? 'ఆఫ్‌లైన్ మోడ్: తాజా సూచనల సంఖ్య నవీకరించబడలేదు.'
+                : 'Offline mode: notification counts reflect last cached state.'
+              : lang === 'te'
+                ? 'తాజా సూచనల సంఖ్య లోడ్ కాలేదు.'
+                : 'Could not refresh live notification counts.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void notifQuery.refetch()}
+            className="inline-flex min-h-[44px] items-center gap-1 font-bold text-rose-900 underline"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('common.retry', 'Retry')}
+          </button>
+        </div>
+      )}
 
       {/* 2-Column Tactile Service Cards (Single Active Language, Crisp Spacing) */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

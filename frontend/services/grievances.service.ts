@@ -7,7 +7,8 @@ export interface UpdateGrievanceStatusInput {
 }
 
 export const grievancesService = {
-  list: (status?: string) => apiFetch<GrievanceItem[]>(`/grievances${buildQuery({ status })}`),
+  list: (status?: string, signal?: AbortSignal) =>
+    apiFetch<GrievanceItem[]>(`/grievances${buildQuery({ status })}`, signal ? { signal } : undefined),
 
   getById: (id: number) => apiFetch<GrievanceItem>(`/grievances/${id}`),
 

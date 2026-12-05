@@ -12,7 +12,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
-import { useI18n, useShgDetail } from '@/hooks';
+import { useI18n, useOnlineStatus, useShgDetail } from '@/hooks';
 import { cn, formatCurrencyINR, formatDateShort } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { StatusBadge } from '@/components/ui/badge';
@@ -34,6 +34,7 @@ type ShgTab = 'OVERVIEW' | 'DIRECTORY';
 
 export function ShgSection({ data }: { data: MemberDashboardPayload }) {
   const { lang, t } = useI18n();
+  const online = useOnlineStatus();
   const { shg } = data;
   const shgDetailQuery = useShgDetail(shg?.id, Boolean(shg?.id));
   const [tab, setTab] = useState<ShgTab>('OVERVIEW');
@@ -321,8 +322,9 @@ export function ShgSection({ data }: { data: MemberDashboardPayload }) {
             <LoadingState />
           ) : shgDetailQuery.isError ? (
             <ErrorState
+              isOffline={!online}
               message={(shgDetailQuery.error as Error)?.message || 'Failed to load SHG members'}
-              onRetry={() => shgDetailQuery.refetch()}
+              onRetry={() => void shgDetailQuery.refetch()}
             />
           ) : filteredMembers.length === 0 ? (
             <EmptyState
