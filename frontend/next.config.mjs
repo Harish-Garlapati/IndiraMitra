@@ -3,11 +3,14 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const backendOrigin = (
+const rawBackendOrigin = (
   process.env.API_INTERNAL_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   'http://127.0.0.1:4000/api/v1'
 ).replace(/\/api\/v1\/?$/, '');
+const backendOrigin = /^https?:\/\//i.test(rawBackendOrigin)
+  ? rawBackendOrigin
+  : 'http://127.0.0.1:4000';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

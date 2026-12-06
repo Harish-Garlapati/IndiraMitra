@@ -1,101 +1,175 @@
 services:
   mysql:
     image: mariadb:10.11
-    container_name: sakhisetu-mariadb
     restart: unless-stopped
     environment:
-      MARIADB_DATABASE: sakhi_setu
-      MARIADB_USER: sakhisetu_app
-      MARIADB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}
-      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set}
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-    ports:
-      - '127.0.0.1:3306:3306'
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-indiramitra_staging}
+      MARIADB_USER: ${MARIADB_USER:?MARIADB_USER is required}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?MARIADB_PASSWORD is required}
     volumes:
       - sakhisetu_mysql_data:/var/lib/mysql
+    networks:
+      - sakhisetu_internal
     healthcheck:
-      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      test: ['CMD-SHELL', 'healthcheck.sh --connect --innodb_initialized']
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
 
   migrate:
     build:
       context: ../..
       dockerfile: backend/Dockerfile
       target: builder
-    container_name: sakhisetu-migrate
     restart: 'no'
     depends_on:
       mysql:
         condition: service_healthy
     environment:
-      DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
-    command: ['sh', '-c', 'npx prisma migrate deploy']
+      DATABASE_URL: mysql://${MARIADB_USER:?MARIADB_USER is required}:${MARIADB_PASSWORD:?MARIADB_PASSWORD is required}@mysql:3306/${MARIADB_DATABASE:-indiramitra_staging}
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    networks:
+      - sakhisetu_internal
 
   backend:
     build:
       context: ../..
       dockerfile: backend/Dockerfile
       target: runner
-    container_name: sakhisetu-backend
     restart: unless-stopped
     depends_on:
+      mysql:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production
-      APP_ENV: ${APP_ENV:-production}
+      APP_ENV: ${APP_ENV:-staging}
+      LOG_LEVEL: ${LOG_LEVEL:-log}
       API_PORT: 4000
-      DATABASE_URL: mysql://sakhisetu_app:${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}@mysql:3306/sakhi_setu
-      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET must be set}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set}
-      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?PII_ENCRYPTION_KEY must be set}
-      WEBHOOK_SIMULATION_SECRET: ${WEBHOOK_SIMULATION_SECRET:?WEBHOOK_SIMULATION_SECRET must be set}
-      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://sakhisetu.example.org}
-      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      API_PREFIX: api/v1
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
       INTEGRATION_MODE: ${INTEGRATION_MODE:-mock}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
+      DATABASE_URL: mysql://${MARIADB_USER:?MARIADB_USER is required}:${MARIADB_PASSWORD:?MARIADB_PASSWORD is required}@mysql:3306/${MARIADB_DATABASE:-indiramitra_staging}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL_DAYS: ${JWT_REFRESH_TTL_DAYS:-7}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?PII_ENCRYPTION_KEY is required}
+      WEBHOOK_SIMULATION_SECRET: ${WEBHOOK_SIMULATION_SECRET:?WEBHOOK_SIMULATION_SECRET is required}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+      THROTTLE_TTL_SECONDS: ${THROTTLE_TTL_SECONDS:-60}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}
+      AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-20}
+      UPLOAD_DIR: /app/backend/uploads
+    volumes:
+      - sakhisetu_uploads:/app/backend/uploads
+    networks:
+      - sakhisetu_internal
+      - sakhisetu_edge
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/api/v1/health/ready']
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:4000/api/v1/health/ready >/dev/null 2>&1 || exit 1']
       interval: 15s
       timeout: 5s
-      retries: 3
-    ports:
-      - '127.0.0.1:4000:4000'
+      retries: 5
+      start_period: 25s
 
   frontend:
     build:
       context: ../..
       dockerfile: frontend/Dockerfile
-    container_name: sakhisetu-frontend
+      target: runner
+      args:
+        NEXT_PUBLIC_API_URL: ${FRONTEND_NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_ADMIN_URL: ${FRONTEND_NEXT_PUBLIC_ADMIN_URL:?FRONTEND_NEXT_PUBLIC_ADMIN_URL is required}
+        API_INTERNAL_URL: http://backend:4000/api/v1
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://sakhisetu.example.org/api/v1}
-      NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-https://admin.sakhisetu.example.org}
-    ports:
-      - '127.0.0.1:3000:3000'
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      API_INTERNAL_URL: http://backend:4000/api/v1
+    networks:
+      - sakhisetu_edge
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   admin:
     build:
       context: ../..
       dockerfile: admin/Dockerfile
-    container_name: sakhisetu-admin
+      target: runner
+      args:
+        NEXT_PUBLIC_API_URL: ${ADMIN_NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_FRONTEND_URL: ${ADMIN_NEXT_PUBLIC_FRONTEND_URL:?ADMIN_NEXT_PUBLIC_FRONTEND_URL is required}
+        API_INTERNAL_URL: http://backend:4000/api/v1
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://sakhisetu.example.org/api/v1}
-      NEXT_PUBLIC_FRONTEND_URL: ${NEXT_PUBLIC_FRONTEND_URL:-https://sakhisetu.example.org}
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+      API_INTERNAL_URL: http://backend:4000/api/v1
+    networks:
+      - sakhisetu_edge
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/api/health >/dev/null 2>&1 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
     ports:
-      - '127.0.0.1:3001:3001'
+      - '80:80'
+      - '443:443'
+    environment:
+      PRIMARY_HOST: ${PRIMARY_HOST:?PRIMARY_HOST is required}
+      ADMIN_HOST: ${ADMIN_HOST:?ADMIN_HOST is required}
+      TLS_CERT_PATH: ${TLS_CERT_PATH:-/etc/nginx/certs/fullchain.pem}
+      TLS_KEY_PATH: ${TLS_KEY_PATH:-/etc/nginx/certs/privkey.pem}
+      NGINX_ENVSUBST_FILTER: PRIMARY_HOST|ADMIN_HOST|TLS_CERT_PATH|TLS_KEY_PATH
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ${HOST_TLS_CERTS_DIR:-./nginx/certs}:/etc/nginx/certs:ro
+      - ${HOST_CERTBOT_WEBROOT:-./nginx/certbot}:/var/www/certbot:ro
+    networks:
+      - sakhisetu_edge
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8080/nginx-health >/dev/null 2>&1 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   sakhisetu_mysql_data:
+  sakhisetu_uploads:
+
+networks:
+  sakhisetu_internal:
+    internal: true
+  sakhisetu_edge:
+    driver: bridge
