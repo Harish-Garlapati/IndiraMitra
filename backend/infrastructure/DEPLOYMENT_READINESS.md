@@ -70,9 +70,9 @@ openssl rand -hex 32   # -> JWT_REFRESH_SECRET
 openssl rand -hex 32   # -> PII_ENCRYPTION_KEY (exact 64 hex characters)
 openssl rand -hex 32   # -> WEBHOOK_SIMULATION_SECRET
 
-# Database passwords
-openssl rand -base64 24  # -> MARIADB_PASSWORD
-openssl rand -base64 24  # -> MARIADB_ROOT_PASSWORD
+# Database passwords (use hex-only so '+', '/', '=' never break DATABASE_URL)
+openssl rand -hex 24     # -> MARIADB_PASSWORD
+openssl rand -hex 24     # -> MARIADB_ROOT_PASSWORD
 ```
 
 ---
@@ -83,17 +83,23 @@ openssl rand -base64 24  # -> MARIADB_ROOT_PASSWORD
    - `A` / `AAAA` (or `CNAME`) for `${PRIMARY_HOST}` -> server IP
    - `A` / `AAAA` (or `CNAME`) for `${ADMIN_HOST}` -> server IP
 2. Ensure firewall allows inbound TCP `80` and `443` only (block `3306`, `4000`, `3000`, `3001` externally).
-3. Bootstrap TLS certificates before first HTTPS startup (or use a temporary self-signed bootstrap cert for `nginx` to answer HTTP-01 on port 80, then issue Let's Encrypt certs):
+3. Bootstrap a temporary certificate so `nginx` can start on port `80`/`443` before Let's Encrypt runs, then replace it with a real Certbot certificate:
    ```bash
    mkdir -p backend/infrastructure/nginx/certs backend/infrastructure/nginx/certbot
 
-   # Issue multi-domain SAN certificate with Certbot webroot after port 80 is reachable:
+   # Temporary self-signed bootstrap cert (allows Nginx to start before ACME HTTP-01 validation)
+   openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+     -keyout backend/infrastructure/nginx/certs/privkey.pem \
+     -out backend/infrastructure/nginx/certs/fullchain.pem \
+     -subj "/CN=localhost"
+
+   # Start the stack so Nginx serves /.well-known/acme-challenge/ on port 80, then issue real certs:
    certbot certonly --webroot \
      -w ./backend/infrastructure/nginx/certbot \
      -d "${PRIMARY_HOST}" -d "${ADMIN_HOST}" \
      --agree-tos -m ops@your-domain
 
-   # Mount /etc/letsencrypt/live/${PRIMARY_HOST} via HOST_TLS_CERTS_DIR or copy certs securely
+   # Replace bootstrap certs with real Let's Encrypt fullchain.pem & privkey.pem (or mount /etc/letsencrypt/live/...)
    ```
 4. Reload Nginx cleanly after certificate renewal:
    ```bash
