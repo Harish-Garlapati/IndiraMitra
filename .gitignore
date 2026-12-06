@@ -13,23 +13,45 @@ out/
 
 # Environment & local secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-backend/.env
-frontend/.env
-frontend/.env.local
-admin/.env
-admin/.env.local
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+!**/.env.*.example
 
-# Logs & uploads
+# Private keys, certificates & local secret stores
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+secrets/
+
+# Database dumps, SQLite files & backups
+backups/
+backend/backups/
+dumps/
+exports/
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+
+# Member documents, uploads & temporary files
+uploads/
+backend/uploads/
+member-docs/
+kyc-docs/
+private-docs/
 logs/
 *.log
 npm-debug.log*
-uploads/
 tmp/
-backups/
 
 # Test & coverage artifacts
 coverage/
@@ -46,4 +68,3 @@ Thumbs.db
 
 # PWA generated artifacts (if built)
 frontend/public/sw.js.map
-backend/backups/
